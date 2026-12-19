@@ -355,6 +355,27 @@ verify: ## Build and test the Lean specifications in `verification/` directory
 	@lake -d verification --wfail build
 	@lake -d verification --wfail test
 
+.PHONY: verify-oracle-check
+verify-oracle-check: ## Check that `tests/oracle/lean_traversal_oracle.json` matches the Lean oracle exporter
+	@tmp=$$(mktemp) && trap 'rm -f "$$tmp"' EXIT && \
+		lake -d verification env lean --run verification/ExportOracle.lean > "$$tmp" && \
+		diff -u tests/oracle/lean_traversal_oracle.json "$$tmp"
+
+.PHONY: verify-extraction
+verify-extraction: ## Check that `verification/extraction/generated/BfsCsr.lean` matches Charon+Aeneas extraction
+	@tmpdir=$$(mktemp -d) && trap 'rm -rf "$$tmpdir"' EXIT && \
+		charon cargo \
+			--preset=aeneas \
+			--start-from graphina::traversal::algorithms::bfs_csr \
+			--dest-file "$$tmpdir/bfs_csr.llbc" \
+			-- --package graphina --lib --no-default-features --features traversal --locked && \
+		mkdir -p "$$tmpdir/lean" && \
+		aeneas \
+			-backend lean "$$tmpdir/bfs_csr.llbc" \
+			-dest "$$tmpdir/lean" \
+			-namespace GraphinaBfsCsr -warnings-as-errors -no-progress-bar && \
+		diff -u verification/extraction/generated/BfsCsr.lean "$$tmpdir/lean/BfsCsr.lean"
+
 .PHONY: setup-hooks
 setup-hooks: ## Install Git hooks (pre-commit and pre-push)
 	@echo "Installing Git hooks..."

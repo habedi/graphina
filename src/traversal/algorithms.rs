@@ -69,19 +69,65 @@ where
     // so the visitation order matches the hash-set version exactly.
     let mut visited = vec![false; graph.as_petgraph().node_bound()];
     let mut order = Vec::new();
-    let mut queue = VecDeque::new();
 
     visited[start.index()] = true;
-    queue.push_back(start);
+    order.push(start);
 
-    while let Some(node) = queue.pop_front() {
-        order.push(node);
+    let mut head = 0usize;
+    while head < order.len() {
+        let node = order[head];
+        head += 1;
         for neighbor in graph.neighbors(node) {
             let ni = neighbor.index();
             if !visited[ni] {
                 visited[ni] = true;
-                queue.push_back(neighbor);
+                order.push(neighbor);
             }
+        }
+    }
+    order
+}
+
+/// Performs a breadth-first search (BFS) over a Compressed Sparse Row (CSR) graph.
+///
+/// This slice-based kernel is the verification target for Rust-to-Lean extraction.
+/// Returns an empty vector if `start` is out of bounds, not live, or `offsets` is too short.
+///
+/// # Example
+///
+/// ```rust
+/// use graphina::traversal::bfs_csr;
+///
+/// let offsets = [0, 2, 3, 3];
+/// let edges = [1, 2, 2];
+/// let live = [true, true, true];
+/// assert_eq!(bfs_csr(&offsets, &edges, &live, 0), vec![0, 1, 2]);
+/// ```
+pub fn bfs_csr(offsets: &[usize], edges: &[usize], live: &[bool], start: usize) -> Vec<usize> {
+    let n = live.len();
+    if start >= n || !live[start] || offsets.len() <= n {
+        return Vec::new();
+    }
+
+    let mut visited = vec![false; n];
+    let mut order = Vec::new();
+    visited[start] = true;
+    order.push(start);
+
+    let mut head = 0usize;
+    while head < order.len() {
+        let u = order[head];
+        head += 1;
+        let start_e = offsets[u];
+        let end_e = offsets[u + 1];
+        let mut idx = start_e;
+        while idx < end_e && idx < edges.len() {
+            let v = edges[idx];
+            if v < n && live[v] && !visited[v] {
+                visited[v] = true;
+                order.push(v);
+            }
+            idx += 1;
         }
     }
     order
@@ -644,5 +690,70 @@ mod tests {
         let path = path.unwrap();
         assert_eq!(path[0], n1);
         assert_eq!(path[path.len() - 1], n3);
+    }
+
+    #[test]
+    fn test_bfs_csr_edge_cases() {
+        // Empty graph and out-of-bounds start.
+        assert!(bfs_csr(&[0], &[], &[], 0).is_empty());
+        assert!(bfs_csr(&[0, 0], &[], &[true], 2).is_empty());
+
+        // Short offsets slice returns empty rather than panicking.
+        assert!(bfs_csr(&[0], &[], &[true, true], 0).is_empty());
+
+        // Removed start node returns empty.
+        assert!(bfs_csr(&[0, 1, 1, 2], &[2, 0], &[true, false, true], 1).is_empty());
+    }
+
+    #[test]
+    fn test_bfs_csr_self_loops_parallel_and_cycles() {
+        // 0 -> [0, 1, 1], 1 -> [0, 1, 2], 2 -> [1]
+        let offsets = [0, 3, 6, 7];
+        let edges = [0, 1, 1, 0, 1, 2, 1];
+        let live = [true, true, true];
+        assert_eq!(bfs_csr(&offsets, &edges, &live, 0), vec![0, 1, 2]);
+    }
+
+    #[test]
+    fn test_bfs_matches_bfs_csr_with_removed_nodes() {
+        use crate::core::types::Digraph;
+
+        let mut graph = Digraph::<i32, ()>::new();
+        let n0 = graph.add_node(0);
+        let n1 = graph.add_node(1);
+        let n2 = graph.add_node(2);
+        let n3 = graph.add_node(3);
+        graph.add_edge(n0, n1, ());
+        graph.add_edge(n0, n2, ());
+        graph.add_edge(n1, n3, ());
+        graph.add_edge(n2, n3, ());
+        graph.remove_node(n1);
+
+        let bound = graph.as_petgraph().node_bound();
+        let mut live = vec![false; bound];
+        let mut offsets = Vec::with_capacity(bound + 1);
+        offsets.push(0);
+        let mut edges = Vec::new();
+        for (idx, is_live) in live.iter_mut().enumerate() {
+            let mut found = None;
+            for node in graph.nodes() {
+                if node.0.index() == idx {
+                    found = Some(node.0);
+                    break;
+                }
+            }
+            if let Some(nid) = found {
+                *is_live = true;
+                for nbr in graph.neighbors(nid) {
+                    edges.push(nbr.index());
+                }
+            }
+            offsets.push(edges.len());
+        }
+
+        let expected: Vec<usize> = bfs(&graph, n0).into_iter().map(|n| n.index()).collect();
+        let actual = bfs_csr(&offsets, &edges, &live, n0.index());
+        assert_eq!(actual, expected);
+        assert!(bfs(&graph, n1).is_empty());
     }
 }

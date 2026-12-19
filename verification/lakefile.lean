@@ -15,3 +15,6 @@ lean_lib GraphinaVerification
 
 @[test_driver]
 lean_lib Tests
+
+lean_exe export_oracle where
+  root := `ExportOracle
