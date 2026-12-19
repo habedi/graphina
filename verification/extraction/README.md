@@ -1,23 +1,28 @@
-## BFS Extraction Pilot and `bfs_csr` Kernel
+## CSR Extraction Pilot and Verified Kernels
 
 ### Result
 
-Direct extraction of `graphina::traversal::algorithms::bfs_csr` from the `graphina` crate succeeds cleanly with Charon and Aeneas (`-warnings-as-errors`), producing [BfsCsr.lean](generated/BfsCsr.lean).
-CI checks for extraction drift on every change to `src/traversal/algorithms.rs` or `verification/` via `make verify-extraction`.
+Direct extraction of `graphina::traversal::algorithms::bfs_csr`, `graphina::traversal::algorithms::dfs_csr`, and `graphina::community::connected_components::connected_components_csr` from the `graphina` crate succeeds cleanly with Charon and Aeneas (`-warnings-as-errors`), producing [BfsCsr.lean](generated/BfsCsr.lean), [DfsCsr.lean](generated/DfsCsr.lean), and [ConnectedComponentsCsr.lean](generated/ConnectedComponentsCsr.lean).
+CI checks for extraction drift on every change to `src/traversal/algorithms.rs`, `src/community/connected_components.rs`, or `verification/` via `make verify-extraction`.
 
 Direct extraction of `BaseGraph::bfs` remains blocked by `BaseGraph::neighbors` and `VecDeque` dependencies; minimal standalone reproducers for both blockers live under [repro/](repro/).
 
 | Target | Charon Exit Status | Aeneas Exit Status | Result |
 | --- | --- | --- | --- |
 | `graphina::traversal::algorithms::bfs_csr` | 0 | 0 | Clean extraction to [BfsCsr.lean](generated/BfsCsr.lean) with `-warnings-as-errors`. |
+| `graphina::traversal::algorithms::dfs_csr` | 0 | 0 | Clean extraction to [DfsCsr.lean](generated/DfsCsr.lean) with `-warnings-as-errors`. |
+| `graphina::community::connected_components::connected_components_csr` | 0 | 0 | Clean extraction to [ConnectedComponentsCsr.lean](generated/ConnectedComponentsCsr.lean) with `-warnings-as-errors`. |
 | `graphina::traversal::algorithms::bfs` | 0 | 2 | Unsupported arrow type in `BaseGraph::neighbors` and loop fixed-point failure. |
 | [repro_arrow_iterator.rs](repro/repro_arrow_iterator.rs) | 0 | 2 | Minimal reproducer of the `impl Iterator<Item = NodeId> + '_` with `.map(NodeId::new)` arrow-type error. |
 | [repro_vecdeque_opaque.rs](repro/repro_vecdeque_opaque.rs) | 0 | 0 (warning) | Minimal reproducer showing `VecDeque` produces unknown external definitions in Aeneas. |
 
 ### Source and Contract
 
-The extracted kernel is `bfs_csr` in [algorithms.rs](../../src/traversal/algorithms.rs), which takes plain slices (`offsets`, `edges`, `live`, `start`) and uses a `head: usize` cursor into `order: Vec<usize>` instead of `VecDeque`.
-`BaseGraph::bfs` in the same file also uses a `head: usize` cursor into `order: Vec<NodeId>` instead of `VecDeque`, while keeping `BaseGraph::neighbors` for petgraph adjacency iteration.
+The extracted traversal kernels are `bfs_csr` and `dfs_csr` in [algorithms.rs](../../src/traversal/algorithms.rs), and the extracted connectivity kernel is `connected_components_csr` in [connected_components.rs](../../src/community/connected_components.rs).
+All three kernels take plain slices (`offsets`, `edges`, `live`) and avoid unsupported standard library types (`VecDeque` and `Vec::pop`).
+`bfs_csr` and `BaseGraph::bfs` use a `head: usize` cursor into `order: Vec<usize>` instead of `VecDeque`.
+`dfs_csr` uses pre-allocated `stack_node` and `stack_idx` vectors with an explicit stack pointer `sp: usize` instead of `Vec::pop`, which avoids external axioms in Aeneas.
+`connected_components_csr` reuses a shared `visited: Vec<bool>` array across outer loop iterations and scans each newly discovered component with an inner BFS queue cursor.
 The contract proved in [Bfs.lean](../GraphinaVerification/Bfs.lean) for `bfs` and `bfsCsr` is as follows.
 
 - A missing or removed start node produces an empty vector.
@@ -61,7 +66,7 @@ aeneas -backend lean /tmp/repro_vecdeque.llbc -dest /tmp/repro_vecdeque_lean -na
 
 ### Next Steps
 
-- Extract additional slice-based kernels (such as `dfs`, `connected_components`, and `dijkstra`) using the same CSR pattern and prove refinement against their Lean specifications.
+- Extract additional slice-based kernels (such as `bidis`, `weakly_connected_components`, `strongly_connected_components`, and `dijkstra`) using the same CSR pattern and prove refinement against their Lean specifications.
 
 ### References
 

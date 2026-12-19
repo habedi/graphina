@@ -19,6 +19,7 @@ private def emptyCsr : CsrGraph :=
   { offsets := #[0], edges := #[], live := #[] }
 
 example : bfsCsr emptyCsr 0 = [] := by decide
+example : dfsCsr emptyCsr 0 = [] := by decide
 
 private def sparseDirectedCsr : CsrGraph :=
   -- Node 1 is removed (live = false); edges: 0 -> [2, 3], 2 -> [3], 3 -> [0] (cycle + shortcut).
@@ -29,6 +30,9 @@ private def sparseDirectedCsr : CsrGraph :=
 example : bfsCsr sparseDirectedCsr 1 = [] := by decide
 example : bfsCsr sparseDirectedCsr 5 = [] := by decide
 example : bfsCsr sparseDirectedCsr 0 = [0, 2, 3] := by decide
+example : dfsCsr sparseDirectedCsr 1 = [] := by decide
+example : dfsCsr sparseDirectedCsr 5 = [] := by decide
+example : dfsCsr sparseDirectedCsr 0 = [0, 2, 3] := by decide
 
 private def selfLoopParallelCsr : CsrGraph :=
   -- Self-loops and parallel edges: 0 -> [0, 1, 1], 1 -> [0, 1, 2], 2 -> [1].
@@ -37,6 +41,7 @@ private def selfLoopParallelCsr : CsrGraph :=
     live := #[true, true, true] }
 
 example : bfsCsr selfLoopParallelCsr 0 = [0, 1, 2] := by decide
+example : dfsCsr selfLoopParallelCsr 0 = [0, 1, 2] := by decide
 example : connectedComponents selfLoopParallelCsr.toGraph = [[0, 1, 2]] := by decide
 
 private def disconnectedCsr : CsrGraph :=
@@ -47,6 +52,8 @@ private def disconnectedCsr : CsrGraph :=
 
 example : bfsCsr disconnectedCsr 0 = [0, 2] := by decide
 example : bfsCsr disconnectedCsr 3 = [3, 4] := by decide
+example : dfsCsr disconnectedCsr 0 = [0, 2] := by decide
+example : dfsCsr disconnectedCsr 3 = [3, 4] := by decide
 example : connectedComponents disconnectedCsr.toGraph = [[0, 2], [3, 4]] := by decide
 
 private def layeredDiamondCsr : CsrGraph :=
@@ -56,6 +63,7 @@ private def layeredDiamondCsr : CsrGraph :=
     live := #[true, true, true, true, true] }
 
 example : bfsCsr layeredDiamondCsr 0 = [0, 1, 2, 3, 4] := by decide
+example : dfsCsr layeredDiamondCsr 0 = [0, 1, 3, 4, 2] := by decide
 
 -- Compile-time checks instantiating the extracted Rust `bfs_csr` proofs.
 section ExtractedRustProofs
@@ -81,5 +89,52 @@ example (offsets edges : Slice Usize) (live : Slice Bool) (start : Usize)
     GraphinaBfsCsr.traversal.algorithms.bfs_csr offsets edges live start ⦃ res =>
       ∀ v, v ∈ res.val.map (·.val) ↔ (slicesToCsr offsets edges live).toGraph.Reachable start.val v ⦄ :=
   bfs_csr_mem_iff_reachable offsets edges live start hc hstart
+
+example (offsets edges : Slice Usize) (live : Slice Bool) (start : Usize) :
+    GraphinaDfsCsr.traversal.algorithms.dfs_csr offsets edges live start ⦃ res =>
+      res.val.length ≤ live.val.length ∧
+      (∀ x ∈ res.val, x.val < live.val.length ∧ live.val[x.val]! = true) ∧
+      res.val.Nodup ⦄ :=
+  dfs_csr_total offsets edges live start
+
+example (offsets edges : Slice Usize) (live : Slice Bool) (start : Usize)
+    (hc : (slicesToCsr offsets edges live).WellFormed) :
+    GraphinaDfsCsr.traversal.algorithms.dfs_csr offsets edges live start ⦃ res =>
+      res.val.map (·.val) = dfsCsr (slicesToCsr offsets edges live) start.val ⦄ :=
+  dfs_csr_refines_spec offsets edges live start hc
+
+example (offsets edges : Slice Usize) (live : Slice Bool) (start : Usize)
+    (hc : (slicesToCsr offsets edges live).WellFormed)
+    (hstart : (slicesToCsr offsets edges live).toGraph.live start.val = true) :
+    GraphinaDfsCsr.traversal.algorithms.dfs_csr offsets edges live start ⦃ res =>
+      ∀ v, v ∈ res.val.map (·.val) ↔ (slicesToCsr offsets edges live).toGraph.Reachable start.val v ⦄ :=
+  dfs_csr_mem_iff_reachable offsets edges live start hc hstart
+
+example (offsets edges : Slice Usize) (live : Slice Bool) :
+    GraphinaConnectedComponentsCsr.community.connected_components.connected_components_csr
+        offsets edges live ⦃ res =>
+      (∀ c ∈ res.val, c.val ≠ []) ∧
+      (∀ c ∈ res.val, ∀ x ∈ c.val, x.val < live.val.length ∧ live.val[x.val]! = true) ∧
+      (∀ c ∈ res.val, c.val.Nodup) ∧
+      res.val.Pairwise (fun c₁ c₂ => ∀ x, x ∈ c₁.val → x ∉ c₂.val) ⦄ :=
+  connected_components_csr_total offsets edges live
+
+example (offsets edges : Slice Usize) (live : Slice Bool)
+    (hc : (slicesToCsr offsets edges live).WellFormed)
+    (hsym : (slicesToCsr offsets edges live).toGraph.Symmetric) :
+    GraphinaConnectedComponentsCsr.community.connected_components.connected_components_csr
+        offsets edges live ⦃ res =>
+      res.val.map (fun c => c.val.map (·.val)) =
+        connectedComponents (slicesToCsr offsets edges live).toGraph ⦄ :=
+  connected_components_csr_refines_spec offsets edges live hc hsym
+
+example (offsets edges : Slice Usize) (live : Slice Bool)
+    (hc : (slicesToCsr offsets edges live).WellFormed)
+    (hsym : (slicesToCsr offsets edges live).toGraph.Symmetric) :
+    GraphinaConnectedComponentsCsr.community.connected_components.connected_components_csr
+        offsets edges live ⦃ res =>
+      ∀ c ∈ res.val.map (fun c => c.val.map (·.val)), ∀ u ∈ c, ∀ v,
+        v ∈ c ↔ (slicesToCsr offsets edges live).toGraph.Reachable u v ⦄ :=
+  connected_components_csr_same_iff_reachable offsets edges live hc hsym
 
 end ExtractedRustProofs

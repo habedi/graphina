@@ -4,9 +4,9 @@
 
 #![cfg(all(feature = "traversal", feature = "community"))]
 
-use graphina::community::connected_components::connected_components;
+use graphina::community::connected_components::{connected_components, connected_components_csr};
 use graphina::core::types::{Digraph, Graph, NodeId};
-use graphina::traversal::algorithms::{bfs, bfs_csr};
+use graphina::traversal::algorithms::{bfs, bfs_csr, dfs, dfs_csr};
 use serde::Deserialize;
 use std::collections::{HashSet, VecDeque};
 
@@ -25,6 +25,7 @@ struct Case {
     edges: Vec<usize>,
     start: usize,
     bfs_order: Vec<usize>,
+    dfs_order: Vec<usize>,
     connected_components: Option<Vec<Vec<usize>>>,
 }
 
@@ -88,11 +89,17 @@ fn lean_traversal_oracle_matches_rust() {
     assert!(!corpus.cases.is_empty());
 
     for case in &corpus.cases {
-        // 1. Exact order match between Lean `bfsCsr` and Rust `bfs_csr`.
+        // 1. Exact order match between Lean `bfsCsr`/`dfsCsr` and Rust `bfs_csr`/`dfs_csr`.
         let csr_order = bfs_csr(&case.offsets, &case.edges, &case.live, case.start);
         assert_eq!(
             csr_order, case.bfs_order,
             "bfs_csr mismatch on case '{}'",
+            case.id
+        );
+        let csr_dfs_order = dfs_csr(&case.offsets, &case.edges, &case.live, case.start);
+        assert_eq!(
+            csr_dfs_order, case.dfs_order,
+            "dfs_csr mismatch on case '{}'",
             case.id
         );
 
@@ -160,13 +167,38 @@ fn lean_traversal_oracle_matches_rust() {
                 );
             }
 
-            // Exact match against `bfs_csr` built from `graph.neighbors`.
+            // Exact match against `bfs_csr`/`dfs_csr` built from `graph.neighbors`.
             let (g_offsets, g_edges, g_live) = build_csr_from_basegraph(&graph, case.node_bound);
             if case.start < case.node_bound {
                 assert_eq!(
                     actual,
                     bfs_csr(&g_offsets, &g_edges, &g_live, ids[case.start].index()),
                     "bfs vs bfs_csr mismatch on '{}'",
+                    case.id
+                );
+                let actual_dfs: Vec<usize> = dfs(&graph, ids[case.start])
+                    .into_iter()
+                    .map(|n| n.index())
+                    .collect();
+                let actual_dfs_set: HashSet<usize> = actual_dfs.iter().copied().collect();
+                let expected_dfs_set: HashSet<usize> = case.dfs_order.iter().copied().collect();
+                assert_eq!(
+                    actual_dfs.len(),
+                    actual_dfs_set.len(),
+                    "dfs duplicates in '{}'",
+                    case.id
+                );
+                assert_eq!(actual_dfs_set, expected_dfs_set, "dfs set in '{}'", case.id);
+                assert_eq!(
+                    actual_dfs.first(),
+                    case.dfs_order.first(),
+                    "dfs head in '{}'",
+                    case.id
+                );
+                assert_eq!(
+                    actual_dfs,
+                    dfs_csr(&g_offsets, &g_edges, &g_live, ids[case.start].index()),
+                    "dfs vs dfs_csr mismatch on '{}'",
                     case.id
                 );
             }
@@ -239,9 +271,40 @@ fn lean_traversal_oracle_matches_rust() {
                     "bfs vs bfs_csr mismatch on '{}'",
                     case.id
                 );
+                let actual_dfs: Vec<usize> = dfs(&graph, ids[case.start])
+                    .into_iter()
+                    .map(|n| n.index())
+                    .collect();
+                let actual_dfs_set: HashSet<usize> = actual_dfs.iter().copied().collect();
+                let expected_dfs_set: HashSet<usize> = case.dfs_order.iter().copied().collect();
+                assert_eq!(
+                    actual_dfs.len(),
+                    actual_dfs_set.len(),
+                    "dfs duplicates in '{}'",
+                    case.id
+                );
+                assert_eq!(actual_dfs_set, expected_dfs_set, "dfs set in '{}'", case.id);
+                assert_eq!(
+                    actual_dfs.first(),
+                    case.dfs_order.first(),
+                    "dfs head in '{}'",
+                    case.id
+                );
+                assert_eq!(
+                    actual_dfs,
+                    dfs_csr(&g_offsets, &g_edges, &g_live, ids[case.start].index()),
+                    "dfs vs dfs_csr mismatch on '{}'",
+                    case.id
+                );
             }
 
             if let Some(expected_ccs) = &case.connected_components {
+                let csr_ccs = connected_components_csr(&case.offsets, &case.edges, &case.live);
+                assert_eq!(
+                    &csr_ccs, expected_ccs,
+                    "connected_components_csr mismatch on case '{}'",
+                    case.id
+                );
                 let mut actual_ccs: Vec<Vec<usize>> = connected_components(&graph)
                     .into_iter()
                     .map(|comp| {

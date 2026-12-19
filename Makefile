@@ -362,19 +362,39 @@ verify-oracle-check: ## Check that `tests/oracle/lean_traversal_oracle.json` mat
 		diff -u tests/oracle/lean_traversal_oracle.json "$$tmp"
 
 .PHONY: verify-extraction
-verify-extraction: ## Check that `verification/extraction/generated/BfsCsr.lean` matches Charon+Aeneas extraction
+verify-extraction: ## Check that extracted Lean files match Charon+Aeneas extraction
 	@tmpdir=$$(mktemp -d) && trap 'rm -rf "$$tmpdir"' EXIT && \
+		mkdir -p "$$tmpdir/lean" && \
 		charon cargo \
 			--preset=aeneas \
 			--start-from graphina::traversal::algorithms::bfs_csr \
 			--dest-file "$$tmpdir/bfs_csr.llbc" \
 			-- --package graphina --lib --no-default-features --features traversal --locked && \
-		mkdir -p "$$tmpdir/lean" && \
 		aeneas \
 			-backend lean "$$tmpdir/bfs_csr.llbc" \
 			-dest "$$tmpdir/lean" \
 			-namespace GraphinaBfsCsr -warnings-as-errors -no-progress-bar && \
-		diff -u verification/extraction/generated/BfsCsr.lean "$$tmpdir/lean/BfsCsr.lean"
+		diff -u verification/extraction/generated/BfsCsr.lean "$$tmpdir/lean/BfsCsr.lean" && \
+		charon cargo \
+			--preset=aeneas \
+			--start-from graphina::traversal::algorithms::dfs_csr \
+			--dest-file "$$tmpdir/dfs_csr.llbc" \
+			-- --package graphina --lib --no-default-features --features traversal --locked && \
+		aeneas \
+			-backend lean "$$tmpdir/dfs_csr.llbc" \
+			-dest "$$tmpdir/lean" \
+			-namespace GraphinaDfsCsr -warnings-as-errors -no-progress-bar && \
+		diff -u verification/extraction/generated/DfsCsr.lean "$$tmpdir/lean/DfsCsr.lean" && \
+		charon cargo \
+			--preset=aeneas \
+			--start-from graphina::community::connected_components::connected_components_csr \
+			--dest-file "$$tmpdir/connected_components_csr.llbc" \
+			-- --package graphina --lib --no-default-features --features community --locked && \
+		aeneas \
+			-backend lean "$$tmpdir/connected_components_csr.llbc" \
+			-dest "$$tmpdir/lean" \
+			-namespace GraphinaConnectedComponentsCsr -warnings-as-errors -no-progress-bar && \
+		diff -u verification/extraction/generated/ConnectedComponentsCsr.lean "$$tmpdir/lean/ConnectedComponentsCsr.lean"
 
 .PHONY: setup-hooks
 setup-hooks: ## Install Git hooks (pre-commit and pre-push)

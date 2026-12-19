@@ -29,10 +29,12 @@ Work progresses through four verification tiers so each step delivers concrete c
 - [x] Termination and panic-freedom proof (`bfs_csr_total`) for the extracted `traversal.algorithms.bfs_csr` definition in [BfsCsrProof.lean](GraphinaVerification/BfsCsrProof.lean)
 - [x] Machine-checked refinement proof (`bfs_csr_refines_spec`) showing extracted `bfs_csr` produces the same output as `GraphinaVerification.bfsCsr` on well-formed CSR inputs
 
-### Phase 3 Core Graph Algorithms and Slice Kernels (Next)
+### Phase 3 Core Graph Algorithms and Slice Kernels (In Progress)
 
-- [ ] Traversal specifications, differential oracle cases, and CSR kernels for `dfs` and unweighted shortest-path `bidis`
-- [ ] Connectivity specifications and CSR extraction for `connected_components`, `weakly_connected_components`, and `strongly_connected_components`
+- [x] Traversal specification in [Dfs.lean](GraphinaVerification/Dfs.lean), differential oracle cases, CSR extraction into [DfsCsr.lean](extraction/generated/DfsCsr.lean), and Tier 4 refinement proofs in [DfsCsrProof.lean](GraphinaVerification/DfsCsrProof.lean) for `dfs` and `dfs_csr`
+- [x] Connectivity CSR extraction into [ConnectedComponentsCsr.lean](extraction/generated/ConnectedComponentsCsr.lean) and Tier 4 refinement proofs in [ConnectedComponentsCsrProof.lean](GraphinaVerification/ConnectedComponentsCsrProof.lean) for `connected_components_csr`
+- [ ] Traversal specification, differential oracle cases, and CSR kernel for unweighted shortest-path `bidis`
+- [ ] Connectivity specifications and CSR extraction for `weakly_connected_components` and `strongly_connected_components`
 - [ ] Weighted graph model (`WeightedGraph` and `WeightedCsrGraph`) with non-negative and signed weight predicates
 - [ ] Shortest-path specifications, differential oracle cases, and CSR kernels for `dijkstra` (non-negative weight optimality and negative-weight rejection) and `bellman_ford` (negative-cycle detection and shortest-path optimality)
 - [ ] Minimum spanning tree specifications, differential oracle cases, and slice kernels for `kruskal_mst` (including union-find forest invariants) and `prim_mst`

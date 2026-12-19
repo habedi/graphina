@@ -32,17 +32,17 @@ def visitedFn (visited : alloc.vec.Vec Bool) (x : Nat) : Bool :=
 def countTrue (bs : List Bool) : Nat :=
   bs.countP id
 
-private theorem countTrue_replicate_false (n : Nat) :
+theorem countTrue_replicate_false (n : Nat) :
     countTrue (List.replicate n false) = 0 := by
   induction n with
   | zero => simp [countTrue]
   | succ n ih => simp [countTrue, List.replicate_succ]
 
-private theorem countTrue_le_length (bs : List Bool) :
+theorem countTrue_le_length (bs : List Bool) :
     countTrue bs ≤ bs.length := by
   simp [countTrue, List.countP_le_length]
 
-private theorem countTrue_set_true_of_false :
+theorem countTrue_set_true_of_false :
     ∀ (bs : List Bool) (i : Nat) (hi : i < bs.length),
       bs[i] = false → countTrue (bs.set i true) = countTrue bs + 1 := by
   intro bs
@@ -64,7 +64,7 @@ private theorem countTrue_set_true_of_false :
           simp only [countTrue] at ih'
           cases b <;> simp <;> omega
 
-private theorem visitedFn_set_eq {visited : alloc.vec.Vec Bool} {i : Std.Usize}
+theorem visitedFn_set_eq {visited : alloc.vec.Vec Bool} {i : Std.Usize}
     (hi : i.val < visited.val.length) :
     ∀ x, visitedFn (visited.set i true) x =
       if x = i.val then true else visitedFn visited x := by
@@ -80,13 +80,13 @@ private theorem visitedFn_set_eq {visited : alloc.vec.Vec Bool} {i : Std.Usize}
     have hne : x ≠ i.val := by omega
     simp [hne]
 
-private theorem enqueueNeighbors_singleton (g : Graph) (v : Nat) (vis : Nat → Bool) :
+theorem enqueueNeighbors_singleton (g : Graph) (v : Nat) (vis : Nat → Bool) :
     enqueueNeighbors g [v] vis [] =
       if g.live v && !vis v then (fun x => if x = v then true else vis x, [v])
       else (vis, []) := by
   simp only [enqueueNeighbors, List.nil_append]
 
-private theorem sliceList_succ_of_lt {xs : _root_.Array Nat} {idx hi : Nat}
+theorem sliceList_succ_of_lt {xs : _root_.Array Nat} {idx hi : Nat}
     (h1 : idx < hi) (h2 : idx < xs.size) :
     sliceList xs idx hi = xs[idx] :: sliceList xs (idx + 1) hi := by
   simp only [sliceList]
@@ -94,12 +94,12 @@ private theorem sliceList_succ_of_lt {xs : _root_.Array Nat} {idx hi : Nat}
   rw [hdiff]
   simp [sliceListAux, h2]
 
-private theorem sliceList_empty_of_le {xs : _root_.Array Nat} {idx hi : Nat}
+theorem sliceList_empty_of_le {xs : _root_.Array Nat} {idx hi : Nat}
     (h : hi ≤ idx) :
     sliceList xs idx hi = [] := by
   simp [sliceList, Nat.sub_eq_zero_of_le h, sliceListAux]
 
-private theorem sliceList_to_graph_neighbors {offsets edges : Slice Std.Usize}
+theorem sliceList_to_graph_neighbors {offsets edges : Slice Std.Usize}
     {live : Slice Bool} {u : Nat}
     (hu1 : u + 1 < offsets.val.length)
     (hle : offsets.val[u + 1].val ≤ edges.val.length) :

@@ -196,6 +196,60 @@ where
     order
 }
 
+/// Performs an iterative preorder depth-first search (DFS) over a Compressed Sparse Row (CSR) graph.
+///
+/// This slice-based kernel is the verification target for Rust-to-Lean extraction.
+/// Returns an empty vector if `start` is out of bounds, not live, or `offsets` is too short.
+///
+/// # Example
+///
+/// ```rust
+/// use graphina::traversal::dfs_csr;
+///
+/// let offsets = [0, 2, 3, 3];
+/// let edges = [1, 2, 2];
+/// let live = [true, true, true];
+/// assert_eq!(dfs_csr(&offsets, &edges, &live, 0), vec![0, 1, 2]);
+/// ```
+pub fn dfs_csr(offsets: &[usize], edges: &[usize], live: &[bool], start: usize) -> Vec<usize> {
+    let n = live.len();
+    if start >= n || !live[start] || offsets.len() <= n {
+        return Vec::new();
+    }
+
+    let mut visited = vec![false; n];
+    let mut order = Vec::new();
+    let mut stack_node = vec![0usize; n];
+    let mut stack_idx = vec![0usize; n];
+
+    visited[start] = true;
+    order.push(start);
+    stack_node[0] = start;
+    stack_idx[0] = offsets[start];
+    let mut sp = 1usize;
+
+    while sp > 0 {
+        let top = sp - 1;
+        let u = stack_node[top];
+        let idx = stack_idx[top];
+        let end_e = offsets[u + 1];
+        if idx < end_e && idx < edges.len() {
+            stack_idx[top] = idx + 1;
+            let v = edges[idx];
+            if v < n && live[v] && !visited[v] {
+                visited[v] = true;
+                order.push(v);
+                stack_node[sp] = v;
+                stack_idx[sp] = offsets[v];
+                sp += 1;
+            }
+        } else {
+            sp -= 1;
+        }
+    }
+    order
+}
+
 /// Performs iterative deepening depth-first search (IDDFS) to find a path from `start` to `target`.
 ///
 /// The search is executed with increasing depth limits until `max_depth` is reached.
@@ -755,5 +809,67 @@ mod tests {
         let actual = bfs_csr(&offsets, &edges, &live, n0.index());
         assert_eq!(actual, expected);
         assert!(bfs(&graph, n1).is_empty());
+    }
+
+    #[test]
+    fn test_dfs_csr_edge_cases() {
+        assert!(dfs_csr(&[0], &[], &[], 0).is_empty());
+        assert!(dfs_csr(&[0, 0], &[], &[true], 2).is_empty());
+        assert!(dfs_csr(&[0], &[], &[true, true], 0).is_empty());
+        assert!(dfs_csr(&[0, 1, 1, 2], &[2, 0], &[true, false, true], 1).is_empty());
+    }
+
+    #[test]
+    fn test_dfs_csr_self_loops_parallel_and_preorder() {
+        // 0 -> [0, 1, 1, 2], 1 -> [0, 3], 2 -> [], 3 -> []
+        let offsets = [0, 4, 6, 6, 6];
+        let edges = [0, 1, 1, 2, 0, 3];
+        let live = [true, true, true, true];
+        assert_eq!(dfs_csr(&offsets, &edges, &live, 0), vec![0, 1, 3, 2]);
+    }
+
+    #[test]
+    fn test_dfs_matches_dfs_csr_with_removed_nodes() {
+        use crate::core::types::Digraph;
+
+        let mut graph = Digraph::<i32, ()>::new();
+        let n0 = graph.add_node(0);
+        let n1 = graph.add_node(1);
+        let n2 = graph.add_node(2);
+        let n3 = graph.add_node(3);
+        let n4 = graph.add_node(4);
+        graph.add_edge(n0, n1, ());
+        graph.add_edge(n0, n2, ());
+        graph.add_edge(n1, n3, ());
+        graph.add_edge(n2, n4, ());
+        graph.add_edge(n4, n0, ());
+        graph.remove_node(n1);
+
+        let bound = graph.as_petgraph().node_bound();
+        let mut live = vec![false; bound];
+        let mut offsets = Vec::with_capacity(bound + 1);
+        offsets.push(0);
+        let mut edges = Vec::new();
+        for (idx, is_live) in live.iter_mut().enumerate() {
+            let mut found = None;
+            for node in graph.nodes() {
+                if node.0.index() == idx {
+                    found = Some(node.0);
+                    break;
+                }
+            }
+            if let Some(nid) = found {
+                *is_live = true;
+                for nbr in graph.neighbors(nid) {
+                    edges.push(nbr.index());
+                }
+            }
+            offsets.push(edges.len());
+        }
+
+        let expected: Vec<usize> = dfs(&graph, n0).into_iter().map(|n| n.index()).collect();
+        let actual = dfs_csr(&offsets, &edges, &live, n0.index());
+        assert_eq!(actual, expected);
+        assert!(dfs(&graph, n1).is_empty());
     }
 }

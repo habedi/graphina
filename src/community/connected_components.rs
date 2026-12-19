@@ -52,6 +52,63 @@ where
     components
 }
 
+/// Computes connected components over a Compressed Sparse Row (CSR) graph.
+///
+/// This slice-based kernel is the verification target for Rust-to-Lean extraction.
+/// Returns an empty vector if `offsets` is too short for `live`.
+///
+/// # Example
+///
+/// ```rust
+/// use graphina::community::connected_components::connected_components_csr;
+///
+/// let offsets = [0, 1, 2, 2];
+/// let edges = [1, 0];
+/// let live = [true, true, true];
+/// assert_eq!(connected_components_csr(&offsets, &edges, &live), vec![vec![0, 1], vec![2]]);
+/// ```
+pub fn connected_components_csr(
+    offsets: &[usize],
+    edges: &[usize],
+    live: &[bool],
+) -> Vec<Vec<usize>> {
+    let n = live.len();
+    if offsets.len() <= n {
+        return Vec::new();
+    }
+
+    let mut visited = vec![false; n];
+    let mut components = Vec::new();
+    let mut start = 0usize;
+
+    while start < n {
+        if live[start] && !visited[start] {
+            let mut comp = Vec::new();
+            visited[start] = true;
+            comp.push(start);
+            let mut head = 0usize;
+            while head < comp.len() {
+                let u = comp[head];
+                head += 1;
+                let mut idx = offsets[u];
+                let end_e = offsets[u + 1];
+                while idx < end_e && idx < edges.len() {
+                    let v = edges[idx];
+                    if v < n && live[v] && !visited[v] {
+                        visited[v] = true;
+                        comp.push(v);
+                    }
+                    idx += 1;
+                }
+            }
+            components.push(comp);
+        }
+        start += 1;
+    }
+
+    components
+}
+
 /// Compute connected components and return a NodeId -> component ID mapping.
 ///
 /// Component IDs are assigned in the order components are discovered.
@@ -289,5 +346,28 @@ mod tests {
         let cc = sorted_partition(connected_components(&g));
         assert_eq!(sorted_partition(weakly_connected_components(&g)), cc);
         assert_eq!(sorted_partition(strongly_connected_components(&g)), cc);
+    }
+
+    #[test]
+    fn test_connected_components_csr_edge_cases() {
+        assert!(connected_components_csr(&[0], &[], &[]).is_empty());
+        assert!(connected_components_csr(&[0], &[], &[true, true]).is_empty());
+        assert_eq!(
+            connected_components_csr(&[0, 0], &[], &[true]),
+            vec![vec![0]]
+        );
+    }
+
+    #[test]
+    fn test_connected_components_csr_sparse_self_loops_and_disconnected() {
+        // Live nodes: {0, 2, 3, 4}, removed: 1.
+        // Component 1: {0, 2} with self-loop & parallel edges. Component 2: {3, 4}.
+        let offsets = [0, 3, 3, 4, 5, 6];
+        let edges = [0, 2, 2, 0, 4, 3];
+        let live = [true, false, true, true, true];
+        assert_eq!(
+            connected_components_csr(&offsets, &edges, &live),
+            vec![vec![0, 2], vec![3, 4]]
+        );
     }
 }

@@ -90,6 +90,7 @@ private def jsonNatListList (xss : List (List Nat)) : String :=
 
 private def renderCase (c : OracleCase) : String :=
   let bfsOrder := bfsCsr c.csr c.start
+  let dfsOrder := dfsCsr c.csr c.start
   let ccField :=
     if c.directed then
       "null"
@@ -105,6 +106,7 @@ private def renderCase (c : OracleCase) : String :=
     , s!"      \"edges\": {jsonNatList c.csr.edges.toList},"
     , s!"      \"start\": {c.start},"
     , s!"      \"bfs_order\": {jsonNatList bfsOrder},"
+    , s!"      \"dfs_order\": {jsonNatList dfsOrder},"
     , s!"      \"connected_components\": {ccField}"
     , "    }"
     ]

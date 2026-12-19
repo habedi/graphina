@@ -9,6 +9,7 @@
       "edges": [],
       "start": 0,
       "bfs_order": [],
+      "dfs_order": [],
       "connected_components": []
     },
     {
@@ -20,6 +21,7 @@
       "edges": [],
       "start": 0,
       "bfs_order": [0],
+      "dfs_order": [0],
       "connected_components": [[0]]
     },
     {
@@ -31,6 +33,7 @@
       "edges": [1, 0, 2, 1],
       "start": 5,
       "bfs_order": [],
+      "dfs_order": [],
       "connected_components": [[0, 1, 2]]
     },
     {
@@ -42,6 +45,7 @@
       "edges": [2, 0, 3, 2],
       "start": 1,
       "bfs_order": [],
+      "dfs_order": [],
       "connected_components": [[0, 2, 3]]
     },
     {
@@ -53,6 +57,7 @@
       "edges": [2, 0, 4, 2],
       "start": 0,
       "bfs_order": [0, 2, 4],
+      "dfs_order": [0, 2, 4],
       "connected_components": [[0, 2, 4]]
     },
     {
@@ -64,6 +69,7 @@
       "edges": [1, 2, 3, 4],
       "start": 2,
       "bfs_order": [2, 3, 4],
+      "dfs_order": [2, 3, 4],
       "connected_components": null
     },
     {
@@ -75,6 +81,7 @@
       "edges": [1, 2, 3, 0],
       "start": 1,
       "bfs_order": [1, 2, 3, 0],
+      "dfs_order": [1, 2, 3, 0],
       "connected_components": null
     },
     {
@@ -86,6 +93,7 @@
       "edges": [1, 3, 0, 2, 1, 3, 2, 0],
       "start": 0,
       "bfs_order": [0, 1, 3, 2],
+      "dfs_order": [0, 1, 2, 3],
       "connected_components": [[0, 1, 3, 2]]
     },
     {
@@ -97,6 +105,7 @@
       "edges": [0, 1, 1, 0, 1, 2, 1],
       "start": 0,
       "bfs_order": [0, 1, 2],
+      "dfs_order": [0, 1, 2],
       "connected_components": [[0, 1, 2]]
     },
     {
@@ -108,6 +117,7 @@
       "edges": [1, 0, 3, 4, 2, 2],
       "start": 2,
       "bfs_order": [2, 3, 4],
+      "dfs_order": [2, 3, 4],
       "connected_components": [[0, 1], [2, 3, 4], [5]]
     },
     {
@@ -119,6 +129,7 @@
       "edges": [1, 2, 3, 4, 4, 5, 5],
       "start": 0,
       "bfs_order": [0, 1, 2, 3, 4, 5],
+      "dfs_order": [0, 1, 3, 5, 4, 2],
       "connected_components": null
     },
     {
@@ -130,6 +141,7 @@
       "edges": [1, 2, 0, 3, 0, 3, 4, 1, 2, 4, 2, 3],
       "start": 0,
       "bfs_order": [0, 1, 2, 3, 4],
+      "dfs_order": [0, 1, 3, 2, 4],
       "connected_components": [[0, 1, 2, 3, 4]]
     }
   ]

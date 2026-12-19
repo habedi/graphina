@@ -16,6 +16,14 @@ lean_lib BfsCsr where
   srcDir := "extraction/generated"
 
 @[default_target]
+lean_lib DfsCsr where
+  srcDir := "extraction/generated"
+
+@[default_target]
+lean_lib ConnectedComponentsCsr where
+  srcDir := "extraction/generated"
+
+@[default_target]
 lean_lib GraphinaVerification
 
 @[test_driver]
