@@ -8,7 +8,12 @@ package graphinaVerification where
     ⟨`warningAsError, true⟩
   ]
 
-require "leanprover-community" / "mathlib" @ "git#v4.35.0"
+require aeneas from git
+  "https://github.com/AeneasVerif/aeneas.git" @ "nightly-2026.11.15-1dc8ad3" / "backends/lean"
+
+@[default_target]
+lean_lib BfsCsr where
+  srcDir := "extraction/generated"
 
 @[default_target]
 lean_lib GraphinaVerification

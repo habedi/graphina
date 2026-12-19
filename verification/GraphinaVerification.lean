@@ -4,6 +4,7 @@ public import Mathlib.Combinatorics.SimpleGraph.Connectivity.Connected
 public import GraphinaVerification.Graph
 public import GraphinaVerification.Bfs
 public import GraphinaVerification.ConnectedComponents
+public import GraphinaVerification.BfsCsrProof
 
 /-!
 # Graphina Verification

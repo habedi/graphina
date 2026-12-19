@@ -1,6 +1,7 @@
 module
 
 import GraphinaVerification
+import Aeneas
 
 open GraphinaVerification
 
@@ -55,3 +56,30 @@ private def layeredDiamondCsr : CsrGraph :=
     live := #[true, true, true, true, true] }
 
 example : bfsCsr layeredDiamondCsr 0 = [0, 1, 2, 3, 4] := by decide
+
+-- Compile-time checks instantiating the extracted Rust `bfs_csr` proofs.
+section ExtractedRustProofs
+
+open Aeneas Aeneas.Std
+
+example (offsets edges : Slice Usize) (live : Slice Bool) (start : Usize) :
+    GraphinaBfsCsr.traversal.algorithms.bfs_csr offsets edges live start ⦃ res =>
+      res.val.length ≤ live.val.length ∧
+      (∀ x ∈ res.val, x.val < live.val.length ∧ live.val[x.val]! = true) ∧
+      res.val.Nodup ⦄ :=
+  bfs_csr_total offsets edges live start
+
+example (offsets edges : Slice Usize) (live : Slice Bool) (start : Usize)
+    (hc : (slicesToCsr offsets edges live).WellFormed) :
+    GraphinaBfsCsr.traversal.algorithms.bfs_csr offsets edges live start ⦃ res =>
+      res.val.map (·.val) = bfsCsr (slicesToCsr offsets edges live) start.val ⦄ :=
+  bfs_csr_refines_spec offsets edges live start hc
+
+example (offsets edges : Slice Usize) (live : Slice Bool) (start : Usize)
+    (hc : (slicesToCsr offsets edges live).WellFormed)
+    (hstart : (slicesToCsr offsets edges live).toGraph.live start.val = true) :
+    GraphinaBfsCsr.traversal.algorithms.bfs_csr offsets edges live start ⦃ res =>
+      ∀ v, v ∈ res.val.map (·.val) ↔ (slicesToCsr offsets edges live).toGraph.Reachable start.val v ⦄ :=
+  bfs_csr_mem_iff_reachable offsets edges live start hc hstart
+
+end ExtractedRustProofs

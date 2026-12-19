@@ -39,8 +39,7 @@ The contract proved in [Bfs.lean](../GraphinaVerification/Bfs.lean) for `bfs` an
 | Charon Rust toolchain | `nightly-2026-09-17` |
 | Aeneas Lean backend | `leanprover/lean4:v4.36.0-rc2` |
 
-The Nix extraction shell builds the pinned Charon and Aeneas commits and supplies Charon's Rust toolchain and `v4.36.0-rc2` directly.
-The main Lean verification project in `verification/` stays on `v4.35.0` because `lean4-nix` does not yet ship a `v4.36.0-rc2` manifest.
+The Nix extraction shell and verification shell both use `v4.36.0-rc2` along with the pinned Charon and Aeneas commits so [BfsCsr.lean](generated/BfsCsr.lean) compiles directly inside `GraphinaVerification`.
 
 ### Reproduction
 
@@ -62,9 +61,7 @@ aeneas -backend lean /tmp/repro_vecdeque.llbc -dest /tmp/repro_vecdeque_lean -na
 
 ### Next Steps
 
-- Align `verification/lean-toolchain` with Aeneas's Lean backend once `lean4-nix` ships a matching manifest so [BfsCsr.lean](generated/BfsCsr.lean) can be imported directly into `GraphinaVerification`.
-- Prove refinement between the extracted `traversal.algorithms.bfs_csr` definition in [BfsCsr.lean](generated/BfsCsr.lean) and the proved specification `bfsCsr` in [Bfs.lean](../GraphinaVerification/Bfs.lean).
-- Extract additional slice-based kernels (such as `connected_components` and `dijkstra`) using the same CSR pattern.
+- Extract additional slice-based kernels (such as `dfs`, `connected_components`, and `dijkstra`) using the same CSR pattern and prove refinement against their Lean specifications.
 
 ### References
 

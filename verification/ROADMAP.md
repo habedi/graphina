@@ -22,14 +22,14 @@ Work progresses through four verification tiers so each step delivers concrete c
 - [x] Minimal standalone blocker reproducers in [repro_arrow_iterator.rs](extraction/repro/repro_arrow_iterator.rs) and [repro_vecdeque_opaque.rs](extraction/repro/repro_vecdeque_opaque.rs)
 - [x] Continuous integration drift checks via `make verify`, `make verify-oracle-check`, and `make verify-extraction`
 
-### Phase 2 First End-to-End Rust Refinement Proof (Next)
+### Phase 2 First End-to-End Rust Refinement Proof (Completed)
 
-- [ ] Alignment of [lean-toolchain](lean-toolchain) (`v4.35.0`) with Aeneas's Lean backend (`v4.36.0-rc2`) once `lean4-nix` provides a matching manifest
-- [ ] Lake integration of the Aeneas Lean standard library so [BfsCsr.lean](extraction/generated/BfsCsr.lean) compiles inside `GraphinaVerification`
-- [ ] Termination and panic-freedom proof for the extracted `traversal.algorithms.bfs_csr` definition
-- [ ] Machine-checked refinement proof showing extracted `bfs_csr` produces the same output as `GraphinaVerification.bfsCsr` on well-formed CSR inputs
+- [x] Alignment of [lean-toolchain](lean-toolchain) and Nix shells on Aeneas's Lean backend (`v4.36.0-rc2`)
+- [x] Lake integration of the Aeneas Lean standard library so [BfsCsr.lean](extraction/generated/BfsCsr.lean) compiles inside `GraphinaVerification`
+- [x] Termination and panic-freedom proof (`bfs_csr_total`) for the extracted `traversal.algorithms.bfs_csr` definition in [BfsCsrProof.lean](GraphinaVerification/BfsCsrProof.lean)
+- [x] Machine-checked refinement proof (`bfs_csr_refines_spec`) showing extracted `bfs_csr` produces the same output as `GraphinaVerification.bfsCsr` on well-formed CSR inputs
 
-### Phase 3 Core Graph Algorithms and Slice Kernels
+### Phase 3 Core Graph Algorithms and Slice Kernels (Next)
 
 - [ ] Traversal specifications, differential oracle cases, and CSR kernels for `dfs` and unweighted shortest-path `bidis`
 - [ ] Connectivity specifications and CSR extraction for `connected_components`, `weakly_connected_components`, and `strongly_connected_components`
