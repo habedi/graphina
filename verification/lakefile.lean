@@ -28,6 +28,10 @@ lean_lib WeaklyConnectedComponentsCsr where
   srcDir := "extraction/generated"
 
 @[default_target]
+lean_lib StronglyConnectedComponentsCsr where
+  srcDir := "extraction/generated"
+
+@[default_target]
 lean_lib BidisCsr where
   srcDir := "extraction/generated"
 

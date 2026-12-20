@@ -2,7 +2,7 @@
 
 ### Result
 
-Direct extraction of `graphina::traversal::algorithms::bfs_csr`, `graphina::traversal::algorithms::dfs_csr`, `graphina::traversal::algorithms::bidis_csr`, `graphina::community::connected_components::connected_components_csr`, and `graphina::community::connected_components::weakly_connected_components_csr` from the `graphina` crate succeeds cleanly with Charon and Aeneas (`-warnings-as-errors`), producing [BfsCsr.lean](generated/BfsCsr.lean), [DfsCsr.lean](generated/DfsCsr.lean), [BidisCsr.lean](generated/BidisCsr.lean), [ConnectedComponentsCsr.lean](generated/ConnectedComponentsCsr.lean), and [WeaklyConnectedComponentsCsr.lean](generated/WeaklyConnectedComponentsCsr.lean).
+Direct extraction of `graphina::traversal::algorithms::bfs_csr`, `graphina::traversal::algorithms::dfs_csr`, `graphina::traversal::algorithms::bidis_csr`, `graphina::community::connected_components::connected_components_csr`, `graphina::community::connected_components::weakly_connected_components_csr`, and `graphina::community::connected_components::strongly_connected_components_csr` from the `graphina` crate succeeds cleanly with Charon and Aeneas (`-warnings-as-errors`), producing [BfsCsr.lean](generated/BfsCsr.lean), [DfsCsr.lean](generated/DfsCsr.lean), [BidisCsr.lean](generated/BidisCsr.lean), [ConnectedComponentsCsr.lean](generated/ConnectedComponentsCsr.lean), [WeaklyConnectedComponentsCsr.lean](generated/WeaklyConnectedComponentsCsr.lean), and [StronglyConnectedComponentsCsr.lean](generated/StronglyConnectedComponentsCsr.lean).
 CI checks for extraction drift on every change to `src/traversal/algorithms.rs`, `src/community/connected_components.rs`, or `verification/` via `make verify-extraction`.
 
 Direct extraction of `BaseGraph::bfs` remains blocked by `BaseGraph::neighbors` and `VecDeque` dependencies; minimal standalone reproducers for both blockers live under [repro/](repro/).
@@ -14,14 +14,15 @@ Direct extraction of `BaseGraph::bfs` remains blocked by `BaseGraph::neighbors` 
 | `graphina::traversal::algorithms::bidis_csr` | 0 | 0 | Clean extraction to [BidisCsr.lean](generated/BidisCsr.lean) with `-warnings-as-errors`. |
 | `graphina::community::connected_components::connected_components_csr` | 0 | 0 | Clean extraction to [ConnectedComponentsCsr.lean](generated/ConnectedComponentsCsr.lean) with `-warnings-as-errors`. |
 | `graphina::community::connected_components::weakly_connected_components_csr` | 0 | 0 | Clean extraction to [WeaklyConnectedComponentsCsr.lean](generated/WeaklyConnectedComponentsCsr.lean) with `-warnings-as-errors`. |
+| `graphina::community::connected_components::strongly_connected_components_csr` | 0 | 0 | Clean extraction to [StronglyConnectedComponentsCsr.lean](generated/StronglyConnectedComponentsCsr.lean) with `-warnings-as-errors`. |
 | `graphina::traversal::algorithms::bfs` | 0 | 2 | Unsupported arrow type in `BaseGraph::neighbors` and loop fixed-point failure. |
 | [repro_arrow_iterator.rs](repro/repro_arrow_iterator.rs) | 0 | 2 | Minimal reproducer of the `impl Iterator<Item = NodeId> + '_` with `.map(NodeId::new)` arrow-type error. |
 | [repro_vecdeque_opaque.rs](repro/repro_vecdeque_opaque.rs) | 0 | 0 (warning) | Minimal reproducer showing `VecDeque` produces unknown external definitions in Aeneas. |
 
 ### Source and Contract
 
-The extracted traversal kernels are `bfs_csr`, `dfs_csr`, and `bidis_csr` in [algorithms.rs](../../src/traversal/algorithms.rs), and the extracted connectivity kernels are `connected_components_csr` and `weakly_connected_components_csr` in [connected_components.rs](../../src/community/connected_components.rs).
-All five kernels take plain slices (`offsets`, `edges`, `live`, plus `rev_offsets` and `rev_edges` for directed kernels) and avoid unsupported standard library types (`VecDeque`, `Vec::pop`, and `MaybeUninit` slice allocation).
+The extracted traversal kernels are `bfs_csr`, `dfs_csr`, and `bidis_csr` in [algorithms.rs](../../src/traversal/algorithms.rs), and the extracted connectivity kernels are `connected_components_csr`, `weakly_connected_components_csr`, and `strongly_connected_components_csr` in [connected_components.rs](../../src/community/connected_components.rs).
+All six kernels take plain slices (`offsets`, `edges`, `live`, plus `rev_offsets` and `rev_edges` for directed kernels) and avoid unsupported standard library types (`VecDeque`, `Vec::pop`, and `MaybeUninit` slice allocation).
 `bfs_csr` and `BaseGraph::bfs` use a `head: usize` cursor into `order: Vec<usize>` instead of `VecDeque`.
 `dfs_csr` uses pre-allocated `stack_node` and `stack_idx` vectors with an explicit stack pointer `sp: usize` instead of `Vec::pop`, which avoids external axioms in Aeneas.
 `connected_components_csr` reuses a shared `visited: Vec<bool>` array across outer loop iterations and scans each newly discovered component with an inner BFS queue cursor.
@@ -68,7 +69,7 @@ aeneas -backend lean /tmp/repro_vecdeque.llbc -dest /tmp/repro_vecdeque_lean -na
 
 ### Next Steps
 
-- Extract additional slice-based kernels (such as `strongly_connected_components` and `dijkstra`) using the same CSR pattern and prove refinement against their Lean specifications.
+- Extract additional weighted slice-based kernels (such as `dijkstra`, `bellman_ford`, `kruskal_mst`, and `prim_mst`) using a weighted CSR pattern and prove refinement against their Lean specifications.
 
 ### References
 

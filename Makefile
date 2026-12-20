@@ -407,6 +407,16 @@ verify-extraction: ## Check that extracted Lean files match Charon+Aeneas extrac
 		diff -u verification/extraction/generated/WeaklyConnectedComponentsCsr.lean "$$tmpdir/lean/WeaklyConnectedComponentsCsr.lean" && \
 		charon cargo \
 			--preset=aeneas \
+			--start-from graphina::community::connected_components::strongly_connected_components_csr \
+			--dest-file "$$tmpdir/strongly_connected_components_csr.llbc" \
+			-- --package graphina --lib --no-default-features --features community --locked && \
+		aeneas \
+			-backend lean "$$tmpdir/strongly_connected_components_csr.llbc" \
+			-dest "$$tmpdir/lean" \
+			-namespace GraphinaStronglyConnectedComponentsCsr -warnings-as-errors -no-progress-bar && \
+		diff -u verification/extraction/generated/StronglyConnectedComponentsCsr.lean "$$tmpdir/lean/StronglyConnectedComponentsCsr.lean" && \
+		charon cargo \
+			--preset=aeneas \
 			--start-from graphina::traversal::algorithms::bidis_csr \
 			--dest-file "$$tmpdir/bidis_csr.llbc" \
 			-- --package graphina --lib --no-default-features --features traversal --locked && \

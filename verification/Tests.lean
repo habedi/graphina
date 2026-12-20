@@ -41,6 +41,8 @@ private def directedChainRevCsr : CsrGraph :=
     live := #[true, true, true, true, false] }
 
 example : weaklyConnectedComponentsCsr directedChainCsr directedChainRevCsr = [[0, 1, 2, 3]] := by decide
+example : stronglyConnectedComponentsCsr emptyCsr emptyCsr = [] := by decide
+example : stronglyConnectedComponentsCsr directedChainCsr directedChainRevCsr = [[0], [1], [2], [3]] := by decide
 example : bidisCsr directedChainCsr directedChainRevCsr 0 0 = some [0] := by decide
 example : bidisCsr directedChainCsr directedChainRevCsr 0 2 = some [0, 1, 2] := by decide
 example : bidisCsr directedChainCsr directedChainRevCsr 0 3 = some [0, 1, 2, 3] := by decide
@@ -226,5 +228,45 @@ example (offsets edges rev_offsets rev_edges : Slice Usize) (live : Slice Bool)
         offsets edges rev_offsets rev_edges live start target ⦃ res =>
       res.isSome ↔ (slicesToCsr offsets edges live).toGraph.Reachable start.val target.val ⦄ :=
   bidis_csr_isSome_iff_reachable offsets edges rev_offsets rev_edges live start target hc hcRev ht
+
+example (offsets edges rev_offsets rev_edges : Slice Usize) (live : Slice Bool) :
+    GraphinaStronglyConnectedComponentsCsr.community.connected_components.strongly_connected_components_csr
+        offsets edges rev_offsets rev_edges live ⦃ _ => True ⦄ :=
+  WP.spec_mono (scc_csr_total offsets edges rev_offsets rev_edges live) (fun _ _ => trivial)
+
+example (offsets edges rev_offsets rev_edges : Slice Usize) (live : Slice Bool)
+    (hc : (slicesToCsr offsets edges live).WellFormed)
+    (hcRev : (slicesToCsr rev_offsets rev_edges live).WellFormed) :
+    GraphinaStronglyConnectedComponentsCsr.community.connected_components.strongly_connected_components_csr
+        offsets edges rev_offsets rev_edges live ⦃ res =>
+      res.val.map (fun c => c.val.map (·.val)) =
+        stronglyConnectedComponentsCsr (slicesToCsr offsets edges live)
+          (slicesToCsr rev_offsets rev_edges live) ⦄ :=
+  scc_csr_refines_spec offsets edges rev_offsets rev_edges live hc hcRev
+
+example (offsets edges rev_offsets rev_edges : Slice Usize) (live : Slice Bool)
+    (hc : (slicesToCsr offsets edges live).WellFormed)
+    (hcRev : (slicesToCsr rev_offsets rev_edges live).WellFormed)
+    (ht : (slicesToCsr offsets edges live).toGraph.IsTranspose
+      (slicesToCsr rev_offsets rev_edges live).toGraph) :
+    GraphinaStronglyConnectedComponentsCsr.community.connected_components.strongly_connected_components_csr
+        offsets edges rev_offsets rev_edges live ⦃ res =>
+      ∀ c ∈ res.val.map (fun c => c.val.map (·.val)), ∀ u ∈ c, ∀ v,
+        v ∈ c ↔
+          (slicesToCsr offsets edges live).toGraph.Reachable u v ∧
+          (slicesToCsr offsets edges live).toGraph.Reachable v u ⦄ :=
+  scc_csr_same_iff_mutually_reachable offsets edges rev_offsets rev_edges live hc hcRev ht
+
+example (offsets edges rev_offsets rev_edges : Slice Usize) (live : Slice Bool)
+    (hc : (slicesToCsr offsets edges live).WellFormed)
+    (hcRev : (slicesToCsr rev_offsets rev_edges live).WellFormed)
+    (ht : (slicesToCsr offsets edges live).toGraph.IsTranspose
+      (slicesToCsr rev_offsets rev_edges live).toGraph) :
+    GraphinaStronglyConnectedComponentsCsr.community.connected_components.strongly_connected_components_csr
+        offsets edges rev_offsets rev_edges live ⦃ res =>
+      (res.val.map (fun c => c.val.map (·.val))).Pairwise
+        (fun c₁ c₂ => ∀ u ∈ c₁, ∀ v ∈ c₂,
+          ¬ (slicesToCsr offsets edges live).toGraph.Reachable v u) ⦄ :=
+  scc_csr_topological offsets edges rev_offsets rev_edges live hc hcRev ht
 
 end ExtractedRustProofs

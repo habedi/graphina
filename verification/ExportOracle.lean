@@ -114,6 +114,24 @@ private def oracleCases : List OracleCase :=
         #[[1], [2], [3], [4], []]
       start := 0
       target := 4 }
+  , { id := "directed_cycle_with_tail"
+      directed := true
+      csr := buildCsr 4 #[true, true, true, true]
+        #[[1], [2], [0, 3], []]
+      start := 0
+      target := 3 }
+  , { id := "directed_two_sccs_and_bridge"
+      directed := true
+      csr := buildCsr 7 #[true, true, true, true, true, true, false]
+        #[[1], [0, 2], [3], [4], [2], [], []]
+      start := 0
+      target := 4 }
+  , { id := "directed_overlapping_cycles_cross_edges"
+      directed := true
+      csr := buildCsr 7 #[true, true, true, true, true, true, true]
+        #[[0, 1], [2, 3], [0, 5], [4], [3, 5], [6], [5]]
+      start := 0
+      target := 6 }
   ]
 
 private def jsonBool (b : Bool) : String :=
@@ -142,6 +160,7 @@ private def renderCase (c : OracleCase) : String :=
   let dfsOrder := dfsCsr c.csr c.start
   let bidisPath := bidisCsr c.csr revCsr c.start c.target
   let wcc := weaklyConnectedComponentsCsr c.csr revCsr
+  let scc := stronglyConnectedComponentsCsr c.csr revCsr
   let ccField :=
     if c.directed then
       "null"
@@ -163,7 +182,8 @@ private def renderCase (c : OracleCase) : String :=
     , s!"      \"dfs_order\": {jsonNatList dfsOrder},"
     , s!"      \"bidis_path\": {jsonOptNatList bidisPath},"
     , s!"      \"connected_components\": {ccField},"
-    , s!"      \"weakly_connected_components\": {jsonNatListList wcc}"
+    , s!"      \"weakly_connected_components\": {jsonNatListList wcc},"
+    , s!"      \"strongly_connected_components\": {jsonNatListList scc}"
     , "    }"
     ]
 

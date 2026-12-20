@@ -5,7 +5,8 @@
 #![cfg(all(feature = "traversal", feature = "community"))]
 
 use graphina::community::connected_components::{
-    connected_components, connected_components_csr, weakly_connected_components,
+    connected_components, connected_components_csr, strongly_connected_components,
+    strongly_connected_components_csr, weakly_connected_components,
     weakly_connected_components_csr,
 };
 use graphina::core::types::{Digraph, Graph, NodeId};
@@ -35,6 +36,7 @@ struct Case {
     bidis_path: Option<Vec<usize>>,
     connected_components: Option<Vec<Vec<usize>>>,
     weakly_connected_components: Vec<Vec<usize>>,
+    strongly_connected_components: Vec<Vec<usize>>,
 }
 
 fn build_csr_from_basegraph<A, W, Ty: graphina::core::types::GraphConstructor<A, W>>(
@@ -134,6 +136,18 @@ fn lean_traversal_oracle_matches_rust() {
         assert_eq!(
             csr_wccs, case.weakly_connected_components,
             "weakly_connected_components_csr mismatch on case '{}'",
+            case.id
+        );
+        let csr_sccs = strongly_connected_components_csr(
+            &case.offsets,
+            &case.edges,
+            &case.rev_offsets,
+            &case.rev_edges,
+            &case.live,
+        );
+        assert_eq!(
+            csr_sccs, case.strongly_connected_components,
+            "strongly_connected_components_csr mismatch on case '{}'",
             case.id
         );
 
@@ -271,6 +285,30 @@ fn lean_traversal_oracle_matches_rust() {
                 "weakly_connected_components mismatch on '{}'",
                 case.id
             );
+            let mut actual_sccs: Vec<Vec<usize>> = strongly_connected_components(&graph)
+                .into_iter()
+                .map(|comp| {
+                    let mut v: Vec<usize> = comp.into_iter().map(|n| n.index()).collect();
+                    v.sort_unstable();
+                    v
+                })
+                .collect();
+            actual_sccs.sort();
+            let mut norm_expected_sccs: Vec<Vec<usize>> = case
+                .strongly_connected_components
+                .iter()
+                .map(|comp| {
+                    let mut v = comp.clone();
+                    v.sort_unstable();
+                    v
+                })
+                .collect();
+            norm_expected_sccs.sort();
+            assert_eq!(
+                actual_sccs, norm_expected_sccs,
+                "strongly_connected_components mismatch on '{}'",
+                case.id
+            );
         } else {
             let mut graph = Graph::<usize, ()>::new();
             let mut ids: Vec<NodeId> = Vec::with_capacity(case.node_bound);
@@ -399,6 +437,30 @@ fn lean_traversal_oracle_matches_rust() {
             assert_eq!(
                 actual_wccs, norm_expected_wccs,
                 "weakly_connected_components mismatch on '{}'",
+                case.id
+            );
+            let mut actual_sccs: Vec<Vec<usize>> = strongly_connected_components(&graph)
+                .into_iter()
+                .map(|comp| {
+                    let mut v: Vec<usize> = comp.into_iter().map(|n| n.index()).collect();
+                    v.sort_unstable();
+                    v
+                })
+                .collect();
+            actual_sccs.sort();
+            let mut norm_expected_sccs: Vec<Vec<usize>> = case
+                .strongly_connected_components
+                .iter()
+                .map(|comp| {
+                    let mut v = comp.clone();
+                    v.sort_unstable();
+                    v
+                })
+                .collect();
+            norm_expected_sccs.sort();
+            assert_eq!(
+                actual_sccs, norm_expected_sccs,
+                "strongly_connected_components mismatch on '{}'",
                 case.id
             );
 
