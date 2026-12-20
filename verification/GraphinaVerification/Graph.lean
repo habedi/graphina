@@ -121,6 +121,202 @@ theorem MinDist.unique {g : Graph} {u v d₁ d₂ : Nat}
   · exact heq
   · exact absurd h₂.1 (h₁.2 d₂ hgt)
 
+/-- `gRev` is the transpose (reverse-edge graph) of `g`. -/
+def IsTranspose (g gRev : Graph) : Prop :=
+  gRev.nodeBound = g.nodeBound ∧
+    (∀ u, gRev.live u = g.live u) ∧
+    (∀ u v, gRev.Edge v u ↔ g.Edge u v)
+
+theorem IsTranspose.reachableIn_iff {g gRev : Graph} (ht : g.IsTranspose gRev) :
+    ∀ {k u v}, gRev.ReachableIn k v u ↔ g.ReachableIn k u v := by
+  intro k
+  induction k with
+  | zero =>
+      intro u v
+      constructor
+      · intro h
+        cases h with
+        | zero hv => exact ReachableIn.zero (ht.2.1 _ ▸ hv)
+      · intro h
+        cases h with
+        | zero hu => exact ReachableIn.zero ((ht.2.1 _).symm ▸ hu)
+  | succ k ih =>
+      intro u v
+      constructor
+      · intro h
+        cases h with
+        | step hprev he =>
+            rename_i w
+            have he' : g.Edge u w := (ht.2.2 u w).mp he
+            have h1 : g.ReachableIn 1 u w := ReachableIn.step (ReachableIn.zero he'.1) he'
+            simpa [Nat.add_comm] using ReachableIn.trans h1 (ih.mp hprev)
+      · intro h
+        cases h with
+        | step hprev he =>
+            rename_i w
+            have he' : gRev.Edge v w := (ht.2.2 w v).mpr he
+            have h1 : gRev.ReachableIn 1 v w := ReachableIn.step (ReachableIn.zero he'.1) he'
+            simpa [Nat.add_comm] using ReachableIn.trans h1 (ih.mpr hprev)
+
+theorem IsTranspose.reachable_iff {g gRev : Graph} (ht : g.IsTranspose gRev) :
+    ∀ {u v}, gRev.Reachable v u ↔ g.Reachable u v := by
+  intro u v
+  constructor
+  · rintro ⟨k, hk⟩; exact ⟨k, (ht.reachableIn_iff).mp hk⟩
+  · rintro ⟨k, hk⟩; exact ⟨k, (ht.reachableIn_iff).mpr hk⟩
+
+theorem IsTranspose.minDist_iff {g gRev : Graph} (ht : g.IsTranspose gRev) :
+    ∀ {u v d}, gRev.MinDist v u d ↔ g.MinDist u v d := by
+  intro u v d
+  constructor
+  · rintro ⟨h1, h2⟩
+    exact ⟨(ht.reachableIn_iff).mp h1, fun d' hd' hr => h2 d' hd' ((ht.reachableIn_iff).mpr hr)⟩
+  · rintro ⟨h1, h2⟩
+    exact ⟨(ht.reachableIn_iff).mpr h1, fun d' hd' hr => h2 d' hd' ((ht.reachableIn_iff).mp hr)⟩
+
+/-- Symmetrize `g` by concatenating outgoing (`g.neighbors`) and incoming (`gRev.neighbors`) edges. -/
+def symmetrize (g gRev : Graph) : Graph where
+  nodeBound := g.nodeBound
+  live := g.live
+  neighbors := fun u => g.neighbors u ++ gRev.neighbors u
+
+theorem symmetrize_wellFormed {g gRev : Graph}
+    (hwf : g.WellFormed) (hwfRev : gRev.WellFormed) (ht : g.IsTranspose gRev) :
+    (g.symmetrize gRev).WellFormed := by
+  constructor
+  · exact hwf.1
+  · intro u v hu hv
+    simp only [symmetrize, List.mem_append] at hv
+    rcases hv with hg | hgrev
+    · exact hwf.2 u v hu hg
+    · have hu' : gRev.live u = true := (ht.2.1 u).symm ▸ hu
+      exact ht.2.1 v ▸ hwfRev.2 u v hu' hgrev
+
+theorem symmetrize_symmetric {g gRev : Graph}
+    (hwf : g.WellFormed) (hwfRev : gRev.WellFormed) (ht : g.IsTranspose gRev) :
+    (g.symmetrize gRev).Symmetric := by
+  intro u v hu hmem
+  simp only [symmetrize, List.mem_append] at hmem ⊢
+  rcases hmem with hg | hgrev
+  · right
+    have hv : g.live v = true := hwf.2 u v hu hg
+    have he : gRev.Edge v u := (ht.2.2 u v).mpr ⟨hu, hg, hv⟩
+    exact he.2.1
+  · left
+    have hu' : gRev.live u = true := (ht.2.1 u).symm ▸ hu
+    have hv' : gRev.live v = true := hwfRev.2 u v hu' hgrev
+    have he : g.Edge v u := (ht.2.2 v u).mp ⟨hu', hgrev, hv'⟩
+    exact he.2.1
+
+theorem symmetrize_edge_iff {g gRev : Graph} (ht : g.IsTranspose gRev) :
+    ∀ u v, (g.symmetrize gRev).Edge u v ↔ g.Edge u v ∨ g.Edge v u := by
+  intro u v
+  constructor
+  · rintro ⟨hu, hmem, hv⟩
+    simp only [symmetrize, List.mem_append] at hmem
+    rcases hmem with hg | hgrev
+    · exact Or.inl ⟨hu, hg, hv⟩
+    · right
+      have hu' : gRev.live u = true := (ht.2.1 u).symm ▸ hu
+      have hv' : gRev.live v = true := (ht.2.1 v).symm ▸ hv
+      exact (ht.2.2 v u).mp ⟨hu', hgrev, hv'⟩
+  · rintro (⟨hu, hg, hv⟩ | he)
+    · exact ⟨hu, List.mem_append.mpr (Or.inl hg), hv⟩
+    · have he' : gRev.Edge u v := (ht.2.2 v u).mpr he
+      exact ⟨ht.2.1 u ▸ he'.1, List.mem_append.mpr (Or.inr he'.2.1), ht.2.1 v ▸ he'.2.2⟩
+
+/-- Valid vertex path in `g`: non-empty list of live vertices with consecutive directed edges. -/
+def ValidPath (g : Graph) : List Nat → Prop
+  | [] => False
+  | [u] => g.live u = true
+  | u :: v :: rest => g.Edge u v ∧ g.ValidPath (v :: rest)
+
+theorem ValidPath.ne_nil {g : Graph} {p : List Nat} (hp : g.ValidPath p) : p ≠ [] := by
+  intro h; subst h; exact hp
+
+theorem ValidPath.live_of_mem {g : Graph} {p : List Nat} (hp : g.ValidPath p) :
+    ∀ x ∈ p, g.live x = true := by
+  match p with
+  | [] => exact False.elim hp
+  | [u] =>
+      intro x hx
+      simp only [List.mem_singleton] at hx
+      subst hx; exact hp
+  | u :: v :: rest =>
+      intro x hx
+      rcases List.mem_cons.mp hx with rfl | hrest
+      · exact hp.1.1
+      · exact ValidPath.live_of_mem hp.2 x hrest
+
+theorem ValidPath.reachableIn {g : Graph} {p : List Nat} (hp : g.ValidPath p) :
+    ∀ {u v}, p.head? = some u → p.getLast? = some v → g.ReachableIn (p.length - 1) u v := by
+  match p with
+  | [] => intro _ _ _ _; exact False.elim hp
+  | [w] =>
+      intro u v hu hv
+      simp only [List.head?_cons, Option.some.injEq] at hu
+      simp only [List.getLast?_singleton, Option.some.injEq] at hv
+      subst hu hv
+      simpa using ReachableIn.zero hp
+  | a :: b :: rest =>
+      intro u v hu hv
+      simp only [List.head?_cons, Option.some.injEq] at hu
+      subst hu
+      have hlast : (b :: rest).getLast? = some v := by
+        simpa [List.getLast?_cons_cons] using hv
+      have hrec := ValidPath.reachableIn hp.2 rfl hlast
+      have h1 : g.ReachableIn 1 a b := ReachableIn.step (ReachableIn.zero hp.1.1) hp.1
+      have hlen : (a :: b :: rest).length - 1 = 1 + ((b :: rest).length - 1) := by
+        simp [Nat.add_comm]
+      rw [hlen]
+      exact ReachableIn.trans h1 hrec
+
+theorem ValidPath.append_at {g : Graph} {p₁ p₂ : List Nat} {m : Nat}
+    (hp₁ : g.ValidPath p₁) (hp₂ : g.ValidPath p₂)
+    (hlast : p₁.getLast? = some m) (hhead : p₂.head? = some m) :
+    g.ValidPath (p₁ ++ p₂.tail) := by
+  match p₁ with
+  | [] => exact False.elim hp₁
+  | [a] =>
+      simp only [List.getLast?_singleton, Option.some.injEq] at hlast
+      subst hlast
+      cases p₂ with
+      | nil => simp at hhead
+      | cons b rest =>
+          simp only [List.head?_cons, Option.some.injEq] at hhead
+          subst hhead
+          simpa using hp₂
+  | a :: b :: rest =>
+      have hlast' : (b :: rest).getLast? = some m := by
+        simpa [List.getLast?_cons_cons] using hlast
+      have hrec := ValidPath.append_at hp₁.2 hp₂ hlast' hhead
+      have hne : b :: (rest ++ p₂.tail) ≠ [] := List.cons_ne_nil _ _
+      cases h : b :: (rest ++ p₂.tail) with
+      | nil => contradiction
+      | cons c cs =>
+          simp only [List.cons_append]
+          exact ⟨hp₁.1, hrec⟩
+
+theorem ValidPath.reverse_of_transpose {g gRev : Graph} (ht : g.IsTranspose gRev) :
+    ∀ {p : List Nat}, gRev.ValidPath p → g.ValidPath p.reverse := by
+  intro p
+  induction p with
+  | nil => intro h; exact False.elim h
+  | cons a rest ih =>
+      intro hp
+      cases rest with
+      | nil =>
+          simp only [ValidPath] at hp
+          simpa [ValidPath] using (ht.2.1 a ▸ hp)
+      | cons b rest' =>
+          have hp_edge : g.Edge b a := (ht.2.2 b a).mp hp.1
+          have hrev_tail : g.ValidPath (b :: rest').reverse := ih hp.2
+          have hlast_tail : (b :: rest').reverse.getLast? = some b := by
+            simp [List.getLast?_reverse]
+          have hsingle : g.ValidPath [b, a] := ⟨hp_edge, hp_edge.2.2⟩
+          have hglue := ValidPath.append_at hrev_tail hsingle hlast_tail rfl
+          simpa [List.reverse_cons] using hglue
+
 /-- Bridge to mathlib's `SimpleGraph` on live vertices when `g` is symmetric and loopless. -/
 def toSimpleGraph (g : Graph) (hsym : g.Symmetric) (hloop : g.Loopless) :
     SimpleGraph { u : Nat // g.live u = true } where

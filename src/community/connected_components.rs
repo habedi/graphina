@@ -173,6 +173,81 @@ where
     components
 }
 
+/// Computes weakly connected components over a Compressed Sparse Row (CSR) graph
+/// and its transpose CSR graph `(rev_offsets, rev_edges)`.
+///
+/// This slice-based kernel is the verification target for Rust-to-Lean extraction.
+/// Returns an empty vector if `offsets` or `rev_offsets` is too short for `live`.
+///
+/// # Example
+///
+/// ```rust
+/// use graphina::community::connected_components::weakly_connected_components_csr;
+///
+/// let offsets = [0, 1, 2, 2];
+/// let edges = [1, 2];
+/// let rev_offsets = [0, 0, 1, 2];
+/// let rev_edges = [0, 1];
+/// let live = [true, true, true];
+/// assert_eq!(
+///     weakly_connected_components_csr(&offsets, &edges, &rev_offsets, &rev_edges, &live),
+///     vec![vec![0, 1, 2]]
+/// );
+/// ```
+pub fn weakly_connected_components_csr(
+    offsets: &[usize],
+    edges: &[usize],
+    rev_offsets: &[usize],
+    rev_edges: &[usize],
+    live: &[bool],
+) -> Vec<Vec<usize>> {
+    let n = live.len();
+    if offsets.len() <= n || rev_offsets.len() <= n {
+        return Vec::new();
+    }
+
+    let mut visited = vec![false; n];
+    let mut components = Vec::new();
+    let mut start = 0usize;
+
+    while start < n {
+        if live[start] && !visited[start] {
+            let mut comp = Vec::new();
+            visited[start] = true;
+            comp.push(start);
+            let mut head = 0usize;
+            while head < comp.len() {
+                let u = comp[head];
+                head += 1;
+                let mut idx = offsets[u];
+                let end_e = offsets[u + 1];
+                while idx < end_e && idx < edges.len() {
+                    let v = edges[idx];
+                    if v < n && live[v] && !visited[v] {
+                        visited[v] = true;
+                        comp.push(v);
+                    }
+                    idx += 1;
+                }
+                let mut ridx = rev_offsets[u];
+                let rend_e = rev_offsets[u + 1];
+                while ridx < rend_e && ridx < rev_edges.len() {
+                    let v = rev_edges[ridx];
+                    if v < n && live[v] && !visited[v] {
+                        visited[v] = true;
+                        comp.push(v);
+                    }
+                    ridx += 1;
+                }
+            }
+            components.push(comp);
+        }
+        start += 1;
+    }
+
+    components
+}
+
 /// Compute the strongly connected components of a directed graph.
 ///
 /// A strongly connected component is a maximal set of nodes in which every node
@@ -368,6 +443,35 @@ mod tests {
         assert_eq!(
             connected_components_csr(&offsets, &edges, &live),
             vec![vec![0, 2], vec![3, 4]]
+        );
+    }
+
+    #[test]
+    fn test_weakly_connected_components_csr_edge_cases() {
+        assert!(weakly_connected_components_csr(&[0], &[], &[0], &[], &[]).is_empty());
+        assert!(
+            weakly_connected_components_csr(&[0], &[], &[0, 0, 0], &[], &[true, true]).is_empty()
+        );
+        assert!(
+            weakly_connected_components_csr(&[0, 0, 0], &[], &[0], &[], &[true, true]).is_empty()
+        );
+        assert_eq!(
+            weakly_connected_components_csr(&[0, 0], &[], &[0, 0], &[], &[true]),
+            vec![vec![0]]
+        );
+    }
+
+    #[test]
+    fn test_weakly_connected_components_csr_directed_chain_and_removed() {
+        // Directed path 0 -> 1 -> 2, removed 3, isolated 4.
+        let offsets = [0, 1, 2, 2, 2, 2];
+        let edges = [1, 2];
+        let rev_offsets = [0, 0, 1, 2, 2, 2];
+        let rev_edges = [0, 1];
+        let live = [true, true, true, false, true];
+        assert_eq!(
+            weakly_connected_components_csr(&offsets, &edges, &rev_offsets, &rev_edges, &live),
+            vec![vec![0, 1, 2], vec![4]]
         );
     }
 }

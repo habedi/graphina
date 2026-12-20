@@ -33,8 +33,9 @@ Work progresses through four verification tiers so each step delivers concrete c
 
 - [x] Traversal specification in [Dfs.lean](GraphinaVerification/Dfs.lean), differential oracle cases, CSR extraction into [DfsCsr.lean](extraction/generated/DfsCsr.lean), and Tier 4 refinement proofs in [DfsCsrProof.lean](GraphinaVerification/DfsCsrProof.lean) for `dfs` and `dfs_csr`
 - [x] Connectivity CSR extraction into [ConnectedComponentsCsr.lean](extraction/generated/ConnectedComponentsCsr.lean) and Tier 4 refinement proofs in [ConnectedComponentsCsrProof.lean](GraphinaVerification/ConnectedComponentsCsrProof.lean) for `connected_components_csr`
-- [ ] Traversal specification, differential oracle cases, and CSR kernel for unweighted shortest-path `bidis`
-- [ ] Connectivity specifications and CSR extraction for `weakly_connected_components` and `strongly_connected_components`
+- [x] Traversal specification in [Bidis.lean](GraphinaVerification/Bidis.lean), differential oracle cases, CSR extraction into [BidisCsr.lean](extraction/generated/BidisCsr.lean), and Tier 4 refinement proofs in [BidisCsrProof.lean](GraphinaVerification/BidisCsrProof.lean) for unweighted shortest-path `bidis` and `bidis_csr`
+- [x] Connectivity specification in [WeaklyConnectedComponents.lean](GraphinaVerification/WeaklyConnectedComponents.lean), differential oracle cases, CSR extraction into [WeaklyConnectedComponentsCsr.lean](extraction/generated/WeaklyConnectedComponentsCsr.lean), and Tier 4 refinement proofs in [WeaklyConnectedComponentsCsrProof.lean](GraphinaVerification/WeaklyConnectedComponentsCsrProof.lean) for `weakly_connected_components` and `weakly_connected_components_csr`
+- [ ] Connectivity specification and CSR extraction for `strongly_connected_components`
 - [ ] Weighted graph model (`WeightedGraph` and `WeightedCsrGraph`) with non-negative and signed weight predicates
 - [ ] Shortest-path specifications, differential oracle cases, and CSR kernels for `dijkstra` (non-negative weight optimality and negative-weight rejection) and `bellman_ford` (negative-cycle detection and shortest-path optimality)
 - [ ] Minimum spanning tree specifications, differential oracle cases, and slice kernels for `kruskal_mst` (including union-find forest invariants) and `prim_mst`

@@ -4,9 +4,12 @@
 
 #![cfg(all(feature = "traversal", feature = "community"))]
 
-use graphina::community::connected_components::{connected_components, connected_components_csr};
+use graphina::community::connected_components::{
+    connected_components, connected_components_csr, weakly_connected_components,
+    weakly_connected_components_csr,
+};
 use graphina::core::types::{Digraph, Graph, NodeId};
-use graphina::traversal::algorithms::{bfs, bfs_csr, dfs, dfs_csr};
+use graphina::traversal::algorithms::{bfs, bfs_csr, bidis, bidis_csr, dfs, dfs_csr};
 use serde::Deserialize;
 use std::collections::{HashSet, VecDeque};
 
@@ -23,10 +26,15 @@ struct Case {
     live: Vec<bool>,
     offsets: Vec<usize>,
     edges: Vec<usize>,
+    rev_offsets: Vec<usize>,
+    rev_edges: Vec<usize>,
     start: usize,
+    target: usize,
     bfs_order: Vec<usize>,
     dfs_order: Vec<usize>,
+    bidis_path: Option<Vec<usize>>,
     connected_components: Option<Vec<Vec<usize>>>,
+    weakly_connected_components: Vec<Vec<usize>>,
 }
 
 fn build_csr_from_basegraph<A, W, Ty: graphina::core::types::GraphConstructor<A, W>>(
@@ -100,6 +108,32 @@ fn lean_traversal_oracle_matches_rust() {
         assert_eq!(
             csr_dfs_order, case.dfs_order,
             "dfs_csr mismatch on case '{}'",
+            case.id
+        );
+        let csr_bidis = bidis_csr(
+            &case.offsets,
+            &case.edges,
+            &case.rev_offsets,
+            &case.rev_edges,
+            &case.live,
+            case.start,
+            case.target,
+        );
+        assert_eq!(
+            csr_bidis, case.bidis_path,
+            "bidis_csr mismatch on case '{}'",
+            case.id
+        );
+        let csr_wccs = weakly_connected_components_csr(
+            &case.offsets,
+            &case.edges,
+            &case.rev_offsets,
+            &case.rev_edges,
+            &case.live,
+        );
+        assert_eq!(
+            csr_wccs, case.weakly_connected_components,
+            "weakly_connected_components_csr mismatch on case '{}'",
             case.id
         );
 
@@ -201,7 +235,42 @@ fn lean_traversal_oracle_matches_rust() {
                     "dfs vs dfs_csr mismatch on '{}'",
                     case.id
                 );
+                if case.target < case.node_bound && case.live[case.target] {
+                    let actual_bidis: Option<Vec<usize>> =
+                        bidis(&graph, ids[case.start], ids[case.target])
+                            .map(|p| p.into_iter().map(|n| n.index()).collect());
+                    assert_eq!(
+                        actual_bidis.as_ref().map(|p| p.len()),
+                        case.bidis_path.as_ref().map(|p| p.len()),
+                        "bidis shortest length mismatch on '{}'",
+                        case.id
+                    );
+                }
             }
+            let mut actual_wccs: Vec<Vec<usize>> = weakly_connected_components(&graph)
+                .into_iter()
+                .map(|comp| {
+                    let mut v: Vec<usize> = comp.into_iter().map(|n| n.index()).collect();
+                    v.sort_unstable();
+                    v
+                })
+                .collect();
+            actual_wccs.sort();
+            let mut norm_expected_wccs: Vec<Vec<usize>> = case
+                .weakly_connected_components
+                .iter()
+                .map(|comp| {
+                    let mut v = comp.clone();
+                    v.sort_unstable();
+                    v
+                })
+                .collect();
+            norm_expected_wccs.sort();
+            assert_eq!(
+                actual_wccs, norm_expected_wccs,
+                "weakly_connected_components mismatch on '{}'",
+                case.id
+            );
         } else {
             let mut graph = Graph::<usize, ()>::new();
             let mut ids: Vec<NodeId> = Vec::with_capacity(case.node_bound);
@@ -296,7 +365,42 @@ fn lean_traversal_oracle_matches_rust() {
                     "dfs vs dfs_csr mismatch on '{}'",
                     case.id
                 );
+                if case.target < case.node_bound && case.live[case.target] {
+                    let actual_bidis: Option<Vec<usize>> =
+                        bidis(&graph, ids[case.start], ids[case.target])
+                            .map(|p| p.into_iter().map(|n| n.index()).collect());
+                    assert_eq!(
+                        actual_bidis.as_ref().map(|p| p.len()),
+                        case.bidis_path.as_ref().map(|p| p.len()),
+                        "bidis shortest length mismatch on '{}'",
+                        case.id
+                    );
+                }
             }
+            let mut actual_wccs: Vec<Vec<usize>> = weakly_connected_components(&graph)
+                .into_iter()
+                .map(|comp| {
+                    let mut v: Vec<usize> = comp.into_iter().map(|n| n.index()).collect();
+                    v.sort_unstable();
+                    v
+                })
+                .collect();
+            actual_wccs.sort();
+            let mut norm_expected_wccs: Vec<Vec<usize>> = case
+                .weakly_connected_components
+                .iter()
+                .map(|comp| {
+                    let mut v = comp.clone();
+                    v.sort_unstable();
+                    v
+                })
+                .collect();
+            norm_expected_wccs.sort();
+            assert_eq!(
+                actual_wccs, norm_expected_wccs,
+                "weakly_connected_components mismatch on '{}'",
+                case.id
+            );
 
             if let Some(expected_ccs) = &case.connected_components {
                 let csr_ccs = connected_components_csr(&case.offsets, &case.edges, &case.live);

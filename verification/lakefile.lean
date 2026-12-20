@@ -24,6 +24,14 @@ lean_lib ConnectedComponentsCsr where
   srcDir := "extraction/generated"
 
 @[default_target]
+lean_lib WeaklyConnectedComponentsCsr where
+  srcDir := "extraction/generated"
+
+@[default_target]
+lean_lib BidisCsr where
+  srcDir := "extraction/generated"
+
+@[default_target]
 lean_lib GraphinaVerification
 
 @[test_driver]

@@ -7,10 +7,15 @@
       "live": [],
       "offsets": [0],
       "edges": [],
+      "rev_offsets": [0],
+      "rev_edges": [],
       "start": 0,
+      "target": 0,
       "bfs_order": [],
       "dfs_order": [],
-      "connected_components": []
+      "bidis_path": null,
+      "connected_components": [],
+      "weakly_connected_components": []
     },
     {
       "id": "single_node",
@@ -19,10 +24,15 @@
       "live": [true],
       "offsets": [0, 0],
       "edges": [],
+      "rev_offsets": [0, 0],
+      "rev_edges": [],
       "start": 0,
+      "target": 0,
       "bfs_order": [0],
       "dfs_order": [0],
-      "connected_components": [[0]]
+      "bidis_path": [0],
+      "connected_components": [[0]],
+      "weakly_connected_components": [[0]]
     },
     {
       "id": "missing_start_oob",
@@ -31,10 +41,15 @@
       "live": [true, true, true],
       "offsets": [0, 1, 3, 4],
       "edges": [1, 0, 2, 1],
+      "rev_offsets": [0, 1, 3, 4],
+      "rev_edges": [1, 0, 2, 1],
       "start": 5,
+      "target": 0,
       "bfs_order": [],
       "dfs_order": [],
-      "connected_components": [[0, 1, 2]]
+      "bidis_path": null,
+      "connected_components": [[0, 1, 2]],
+      "weakly_connected_components": [[0, 1, 2]]
     },
     {
       "id": "removed_start_node",
@@ -43,10 +58,15 @@
       "live": [true, false, true, true],
       "offsets": [0, 1, 1, 3, 4],
       "edges": [2, 0, 3, 2],
+      "rev_offsets": [0, 1, 1, 3, 4],
+      "rev_edges": [2, 0, 3, 2],
       "start": 1,
+      "target": 0,
       "bfs_order": [],
       "dfs_order": [],
-      "connected_components": [[0, 2, 3]]
+      "bidis_path": null,
+      "connected_components": [[0, 2, 3]],
+      "weakly_connected_components": [[0, 2, 3]]
     },
     {
       "id": "sparse_removed_middle",
@@ -55,10 +75,15 @@
       "live": [true, false, true, false, true],
       "offsets": [0, 1, 1, 3, 3, 4],
       "edges": [2, 0, 4, 2],
+      "rev_offsets": [0, 1, 1, 3, 3, 4],
+      "rev_edges": [2, 0, 4, 2],
       "start": 0,
+      "target": 4,
       "bfs_order": [0, 2, 4],
       "dfs_order": [0, 2, 4],
-      "connected_components": [[0, 2, 4]]
+      "bidis_path": [0, 2, 4],
+      "connected_components": [[0, 2, 4]],
+      "weakly_connected_components": [[0, 2, 4]]
     },
     {
       "id": "directed_chain_from_middle",
@@ -67,10 +92,15 @@
       "live": [true, true, true, true, true],
       "offsets": [0, 1, 2, 3, 4, 4],
       "edges": [1, 2, 3, 4],
+      "rev_offsets": [0, 0, 1, 2, 3, 4],
+      "rev_edges": [0, 1, 2, 3],
       "start": 2,
+      "target": 4,
       "bfs_order": [2, 3, 4],
       "dfs_order": [2, 3, 4],
-      "connected_components": null
+      "bidis_path": [2, 3, 4],
+      "connected_components": null,
+      "weakly_connected_components": [[0, 1, 2, 3, 4]]
     },
     {
       "id": "directed_cycle",
@@ -79,10 +109,15 @@
       "live": [true, true, true, true],
       "offsets": [0, 1, 2, 3, 4],
       "edges": [1, 2, 3, 0],
+      "rev_offsets": [0, 1, 2, 3, 4],
+      "rev_edges": [3, 0, 1, 2],
       "start": 1,
+      "target": 0,
       "bfs_order": [1, 2, 3, 0],
       "dfs_order": [1, 2, 3, 0],
-      "connected_components": null
+      "bidis_path": [1, 2, 3, 0],
+      "connected_components": null,
+      "weakly_connected_components": [[0, 1, 3, 2]]
     },
     {
       "id": "undirected_cycle",
@@ -91,10 +126,15 @@
       "live": [true, true, true, true],
       "offsets": [0, 2, 4, 6, 8],
       "edges": [1, 3, 0, 2, 1, 3, 2, 0],
+      "rev_offsets": [0, 2, 4, 6, 8],
+      "rev_edges": [1, 3, 0, 2, 1, 3, 0, 2],
       "start": 0,
+      "target": 2,
       "bfs_order": [0, 1, 3, 2],
       "dfs_order": [0, 1, 2, 3],
-      "connected_components": [[0, 1, 3, 2]]
+      "bidis_path": [0, 1, 2],
+      "connected_components": [[0, 1, 3, 2]],
+      "weakly_connected_components": [[0, 1, 3, 2]]
     },
     {
       "id": "self_loops_and_parallel_edges",
@@ -103,10 +143,15 @@
       "live": [true, true, true],
       "offsets": [0, 3, 6, 7],
       "edges": [0, 1, 1, 0, 1, 2, 1],
+      "rev_offsets": [0, 2, 6, 7],
+      "rev_edges": [0, 1, 0, 0, 1, 2, 1],
       "start": 0,
+      "target": 2,
       "bfs_order": [0, 1, 2],
       "dfs_order": [0, 1, 2],
-      "connected_components": [[0, 1, 2]]
+      "bidis_path": [0, 1, 2],
+      "connected_components": [[0, 1, 2]],
+      "weakly_connected_components": [[0, 1, 2]]
     },
     {
       "id": "disconnected_components",
@@ -115,10 +160,15 @@
       "live": [true, true, true, true, true, true],
       "offsets": [0, 1, 2, 4, 5, 6, 6],
       "edges": [1, 0, 3, 4, 2, 2],
+      "rev_offsets": [0, 1, 2, 4, 5, 6, 6],
+      "rev_edges": [1, 0, 3, 4, 2, 2],
       "start": 2,
+      "target": 0,
       "bfs_order": [2, 3, 4],
       "dfs_order": [2, 3, 4],
-      "connected_components": [[0, 1], [2, 3, 4], [5]]
+      "bidis_path": null,
+      "connected_components": [[0, 1], [2, 3, 4], [5]],
+      "weakly_connected_components": [[0, 1], [2, 3, 4], [5]]
     },
     {
       "id": "layered_diamond_directed",
@@ -127,10 +177,15 @@
       "live": [true, true, true, true, true, true],
       "offsets": [0, 2, 4, 6, 7, 7, 7],
       "edges": [1, 2, 3, 4, 4, 5, 5],
+      "rev_offsets": [0, 0, 1, 2, 3, 5, 7],
+      "rev_edges": [0, 0, 1, 1, 2, 2, 3],
       "start": 0,
+      "target": 5,
       "bfs_order": [0, 1, 2, 3, 4, 5],
       "dfs_order": [0, 1, 3, 5, 4, 2],
-      "connected_components": null
+      "bidis_path": [0, 2, 5],
+      "connected_components": null,
+      "weakly_connected_components": [[0, 1, 2, 3, 4, 5]]
     },
     {
       "id": "layered_diamond_undirected",
@@ -139,10 +194,66 @@
       "live": [true, true, true, true, true],
       "offsets": [0, 2, 4, 7, 10, 12],
       "edges": [1, 2, 0, 3, 0, 3, 4, 1, 2, 4, 2, 3],
+      "rev_offsets": [0, 2, 4, 7, 10, 12],
+      "rev_edges": [1, 2, 0, 3, 0, 3, 4, 1, 2, 4, 2, 3],
       "start": 0,
+      "target": 4,
       "bfs_order": [0, 1, 2, 3, 4],
       "dfs_order": [0, 1, 3, 2, 4],
-      "connected_components": [[0, 1, 2, 3, 4]]
+      "bidis_path": [0, 2, 4],
+      "connected_components": [[0, 1, 2, 3, 4]],
+      "weakly_connected_components": [[0, 1, 2, 3, 4]]
+    },
+    {
+      "id": "directed_disconnected_wcc",
+      "directed": true,
+      "node_bound": 5,
+      "live": [true, true, true, false, true],
+      "offsets": [0, 1, 2, 2, 2, 2],
+      "edges": [1, 2],
+      "rev_offsets": [0, 0, 1, 2, 2, 2],
+      "rev_edges": [0, 1],
+      "start": 0,
+      "target": 4,
+      "bfs_order": [0, 1, 2],
+      "dfs_order": [0, 1, 2],
+      "bidis_path": null,
+      "connected_components": null,
+      "weakly_connected_components": [[0, 1, 2], [4]]
+    },
+    {
+      "id": "directed_odd_shortest_path",
+      "directed": true,
+      "node_bound": 5,
+      "live": [true, true, true, true, true],
+      "offsets": [0, 1, 2, 3, 3, 3],
+      "edges": [1, 2, 3],
+      "rev_offsets": [0, 0, 1, 2, 3, 3],
+      "rev_edges": [0, 1, 2],
+      "start": 0,
+      "target": 3,
+      "bfs_order": [0, 1, 2, 3],
+      "dfs_order": [0, 1, 2, 3],
+      "bidis_path": [0, 1, 2, 3],
+      "connected_components": null,
+      "weakly_connected_components": [[0, 1, 2, 3], [4]]
+    },
+    {
+      "id": "directed_even_shortest_path",
+      "directed": true,
+      "node_bound": 5,
+      "live": [true, true, true, true, true],
+      "offsets": [0, 1, 2, 3, 4, 4],
+      "edges": [1, 2, 3, 4],
+      "rev_offsets": [0, 0, 1, 2, 3, 4],
+      "rev_edges": [0, 1, 2, 3],
+      "start": 0,
+      "target": 4,
+      "bfs_order": [0, 1, 2, 3, 4],
+      "dfs_order": [0, 1, 2, 3, 4],
+      "bidis_path": [0, 1, 2, 3, 4],
+      "connected_components": null,
+      "weakly_connected_components": [[0, 1, 2, 3, 4]]
     }
   ]
 }

@@ -566,6 +566,139 @@ where
     None
 }
 
+/// Performs a bidirectional unweighted shortest-path search over a Compressed Sparse Row (CSR)
+/// graph and its transpose CSR graph `(rev_offsets, rev_edges)`.
+///
+/// This slice-based kernel is the verification target for Rust-to-Lean extraction.
+/// Returns `None` if `start` or `target` is out of bounds, not live, `offsets` or `rev_offsets`
+/// is too short for `live`, or no directed path exists from `start` to `target`.
+///
+/// # Example
+///
+/// ```rust
+/// use graphina::traversal::algorithms::bidis_csr;
+///
+/// let offsets = [0, 1, 2, 3, 3];
+/// let edges = [1, 2, 3];
+/// let rev_offsets = [0, 0, 1, 2, 3];
+/// let rev_edges = [0, 1, 2];
+/// let live = [true, true, true, true];
+/// assert_eq!(
+///     bidis_csr(&offsets, &edges, &rev_offsets, &rev_edges, &live, 0, 3),
+///     Some(vec![0, 1, 2, 3])
+/// );
+/// ```
+// Avoid `vec![start]` inside `bidis_csr` so Aeneas extraction does not pull in `MaybeUninit`.
+#[allow(clippy::vec_init_then_push)]
+pub fn bidis_csr(
+    offsets: &[usize],
+    edges: &[usize],
+    rev_offsets: &[usize],
+    rev_edges: &[usize],
+    live: &[bool],
+    start: usize,
+    target: usize,
+) -> Option<Vec<usize>> {
+    let n = live.len();
+    if start >= n || target >= n || !live[start] || !live[target] {
+        return None;
+    }
+    if start == target {
+        let mut path = Vec::new();
+        path.push(start);
+        return Some(path);
+    }
+    if offsets.len() <= n || rev_offsets.len() <= n {
+        return None;
+    }
+
+    let mut fwd_vis = vec![false; n];
+    let mut bwd_vis = vec![false; n];
+    let mut fwd_parent = vec![n; n];
+    let mut bwd_parent = vec![n; n];
+
+    let mut fwd_queue = Vec::new();
+    let mut bwd_queue = Vec::new();
+    fwd_vis[start] = true;
+    bwd_vis[target] = true;
+    fwd_queue.push(start);
+    bwd_queue.push(target);
+
+    let mut fwd_head = 0usize;
+    let mut bwd_head = 0usize;
+    let mut meet = n;
+
+    while meet == n && fwd_head < fwd_queue.len() && bwd_head < bwd_queue.len() {
+        let fwd_end = fwd_queue.len();
+        while meet == n && fwd_head < fwd_end {
+            let u = fwd_queue[fwd_head];
+            fwd_head += 1;
+            let mut idx = offsets[u];
+            let end_e = offsets[u + 1];
+            while meet == n && idx < end_e && idx < edges.len() {
+                let v = edges[idx];
+                if v < n && live[v] && !fwd_vis[v] {
+                    fwd_vis[v] = true;
+                    fwd_parent[v] = u;
+                    fwd_queue.push(v);
+                    if bwd_vis[v] {
+                        meet = v;
+                    }
+                }
+                idx += 1;
+            }
+        }
+
+        if meet == n {
+            let bwd_end = bwd_queue.len();
+            while meet == n && bwd_head < bwd_end {
+                let u = bwd_queue[bwd_head];
+                bwd_head += 1;
+                let mut idx = rev_offsets[u];
+                let end_e = rev_offsets[u + 1];
+                while meet == n && idx < end_e && idx < rev_edges.len() {
+                    let v = rev_edges[idx];
+                    if v < n && live[v] && !bwd_vis[v] {
+                        bwd_vis[v] = true;
+                        bwd_parent[v] = u;
+                        bwd_queue.push(v);
+                        if fwd_vis[v] {
+                            meet = v;
+                        }
+                    }
+                    idx += 1;
+                }
+            }
+        }
+    }
+
+    if meet == n {
+        return None;
+    }
+
+    let mut rev_prefix = Vec::new();
+    let mut cur = meet;
+    while cur < n && rev_prefix.len() < n {
+        rev_prefix.push(cur);
+        cur = fwd_parent[cur];
+    }
+
+    let mut path = Vec::new();
+    let mut i = rev_prefix.len();
+    while i > 0 {
+        i -= 1;
+        path.push(rev_prefix[i]);
+    }
+
+    cur = bwd_parent[meet];
+    while cur < n && path.len() < n {
+        path.push(cur);
+        cur = bwd_parent[cur];
+    }
+
+    Some(path)
+}
+
 /// "Try" variant of `bidirectional_search` that returns a `Result`, using a `GraphinaNoPath` exception
 /// if no path is found.
 ///
@@ -871,5 +1004,51 @@ mod tests {
         let actual = dfs_csr(&offsets, &edges, &live, n0.index());
         assert_eq!(actual, expected);
         assert!(dfs(&graph, n1).is_empty());
+    }
+
+    #[test]
+    fn test_bidis_csr_edge_cases() {
+        assert_eq!(bidis_csr(&[0], &[], &[0], &[], &[], 0, 0), None);
+        assert_eq!(
+            bidis_csr(&[0, 0], &[], &[0, 0], &[], &[true], 0, 0),
+            Some(vec![0])
+        );
+        assert_eq!(bidis_csr(&[0, 0], &[], &[0, 0], &[], &[false], 0, 0), None);
+        assert_eq!(bidis_csr(&[0, 0], &[], &[0, 0], &[], &[true], 1, 0), None);
+        assert_eq!(bidis_csr(&[0, 0], &[], &[0, 0], &[], &[true], 0, 1), None);
+        assert_eq!(
+            bidis_csr(&[0], &[], &[0, 0, 0], &[], &[true, true], 0, 1),
+            None
+        );
+        assert_eq!(
+            bidis_csr(&[0, 0, 0], &[], &[0], &[], &[true, true], 0, 1),
+            None
+        );
+    }
+
+    #[test]
+    fn test_bidis_csr_directed_odd_even_and_unreachable() {
+        // 0 -> 1 -> 2 -> 3 -> 4, plus isolated 5
+        let offsets = [0, 1, 2, 3, 4, 4, 4];
+        let edges = [1, 2, 3, 4];
+        let rev_offsets = [0, 0, 1, 2, 3, 4, 4];
+        let rev_edges = [0, 1, 2, 3];
+        let live = [true, true, true, true, true, true];
+        assert_eq!(
+            bidis_csr(&offsets, &edges, &rev_offsets, &rev_edges, &live, 0, 3),
+            Some(vec![0, 1, 2, 3])
+        );
+        assert_eq!(
+            bidis_csr(&offsets, &edges, &rev_offsets, &rev_edges, &live, 0, 4),
+            Some(vec![0, 1, 2, 3, 4])
+        );
+        assert_eq!(
+            bidis_csr(&offsets, &edges, &rev_offsets, &rev_edges, &live, 4, 0),
+            None
+        );
+        assert_eq!(
+            bidis_csr(&offsets, &edges, &rev_offsets, &rev_edges, &live, 0, 5),
+            None
+        );
     }
 }

@@ -394,7 +394,27 @@ verify-extraction: ## Check that extracted Lean files match Charon+Aeneas extrac
 			-backend lean "$$tmpdir/connected_components_csr.llbc" \
 			-dest "$$tmpdir/lean" \
 			-namespace GraphinaConnectedComponentsCsr -warnings-as-errors -no-progress-bar && \
-		diff -u verification/extraction/generated/ConnectedComponentsCsr.lean "$$tmpdir/lean/ConnectedComponentsCsr.lean"
+		diff -u verification/extraction/generated/ConnectedComponentsCsr.lean "$$tmpdir/lean/ConnectedComponentsCsr.lean" && \
+		charon cargo \
+			--preset=aeneas \
+			--start-from graphina::community::connected_components::weakly_connected_components_csr \
+			--dest-file "$$tmpdir/weakly_connected_components_csr.llbc" \
+			-- --package graphina --lib --no-default-features --features community --locked && \
+		aeneas \
+			-backend lean "$$tmpdir/weakly_connected_components_csr.llbc" \
+			-dest "$$tmpdir/lean" \
+			-namespace GraphinaWeaklyConnectedComponentsCsr -warnings-as-errors -no-progress-bar && \
+		diff -u verification/extraction/generated/WeaklyConnectedComponentsCsr.lean "$$tmpdir/lean/WeaklyConnectedComponentsCsr.lean" && \
+		charon cargo \
+			--preset=aeneas \
+			--start-from graphina::traversal::algorithms::bidis_csr \
+			--dest-file "$$tmpdir/bidis_csr.llbc" \
+			-- --package graphina --lib --no-default-features --features traversal --locked && \
+		aeneas \
+			-backend lean "$$tmpdir/bidis_csr.llbc" \
+			-dest "$$tmpdir/lean" \
+			-namespace GraphinaBidisCsr -warnings-as-errors -no-progress-bar && \
+		diff -u verification/extraction/generated/BidisCsr.lean "$$tmpdir/lean/BidisCsr.lean"
 
 .PHONY: setup-hooks
 setup-hooks: ## Install Git hooks (pre-commit and pre-push)
