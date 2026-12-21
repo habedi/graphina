@@ -11,6 +11,11 @@ on:
       - 'flake.nix'
       - 'flake.lock'
       - 'rust-toolchain.toml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'src/traversal/algorithms.rs'
+      - 'src/community/connected_components.rs'
+      - 'tests/oracle/lean_traversal_oracle.json'
   pull_request:
     paths:
       - 'verification/**'
@@ -19,6 +24,11 @@ on:
       - 'flake.nix'
       - 'flake.lock'
       - 'rust-toolchain.toml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'src/traversal/algorithms.rs'
+      - 'src/community/connected_components.rs'
+      - 'tests/oracle/lean_traversal_oracle.json'
 
 permissions:
   contents: read
@@ -45,3 +55,7 @@ jobs:
         run: nix develop ..#verification --command lake exe cache get Mathlib.Combinatorics.SimpleGraph.Connectivity.Connected
       - name: Build and Test Lean Specifications
         run: nix develop .#verification --command make verify
+      - name: Check Lean Oracle Fixtures
+        run: nix develop .#verification --command make verify-oracle-check
+      - name: Check Rust-to-Lean Extraction Drift
+        run: nix develop .#extraction --command make verify-extraction

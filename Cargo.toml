@@ -50,7 +50,7 @@ rustc-hash = "2.1.1"
 nalgebra = "=0.33.2" # Latest version that is compatible with Rust 1.85
 petgraph = { version = "0.8.3", features = ["graphmap", "stable_graph", "matrix_graph", "serde-1", "rayon"] }
 serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+serde_json = "1.0.157"
 bincode = { version = "=2.0.1", features = ["serde"] }
 thiserror = "2.0"
 

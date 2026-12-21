@@ -52,6 +52,63 @@ where
     components
 }
 
+/// Computes connected components over a Compressed Sparse Row (CSR) graph.
+///
+/// This slice-based kernel is the verification target for Rust-to-Lean extraction.
+/// Returns an empty vector if `offsets` is too short for `live`.
+///
+/// # Example
+///
+/// ```rust
+/// use graphina::community::connected_components::connected_components_csr;
+///
+/// let offsets = [0, 1, 2, 2];
+/// let edges = [1, 0];
+/// let live = [true, true, true];
+/// assert_eq!(connected_components_csr(&offsets, &edges, &live), vec![vec![0, 1], vec![2]]);
+/// ```
+pub fn connected_components_csr(
+    offsets: &[usize],
+    edges: &[usize],
+    live: &[bool],
+) -> Vec<Vec<usize>> {
+    let n = live.len();
+    if offsets.len() <= n {
+        return Vec::new();
+    }
+
+    let mut visited = vec![false; n];
+    let mut components = Vec::new();
+    let mut start = 0usize;
+
+    while start < n {
+        if live[start] && !visited[start] {
+            let mut comp = Vec::new();
+            visited[start] = true;
+            comp.push(start);
+            let mut head = 0usize;
+            while head < comp.len() {
+                let u = comp[head];
+                head += 1;
+                let mut idx = offsets[u];
+                let end_e = offsets[u + 1];
+                while idx < end_e && idx < edges.len() {
+                    let v = edges[idx];
+                    if v < n && live[v] && !visited[v] {
+                        visited[v] = true;
+                        comp.push(v);
+                    }
+                    idx += 1;
+                }
+            }
+            components.push(comp);
+        }
+        start += 1;
+    }
+
+    components
+}
+
 /// Compute connected components and return a NodeId -> component ID mapping.
 ///
 /// Component IDs are assigned in the order components are discovered.
@@ -116,6 +173,81 @@ where
     components
 }
 
+/// Computes weakly connected components over a Compressed Sparse Row (CSR) graph
+/// and its transpose CSR graph `(rev_offsets, rev_edges)`.
+///
+/// This slice-based kernel is the verification target for Rust-to-Lean extraction.
+/// Returns an empty vector if `offsets` or `rev_offsets` is too short for `live`.
+///
+/// # Example
+///
+/// ```rust
+/// use graphina::community::connected_components::weakly_connected_components_csr;
+///
+/// let offsets = [0, 1, 2, 2];
+/// let edges = [1, 2];
+/// let rev_offsets = [0, 0, 1, 2];
+/// let rev_edges = [0, 1];
+/// let live = [true, true, true];
+/// assert_eq!(
+///     weakly_connected_components_csr(&offsets, &edges, &rev_offsets, &rev_edges, &live),
+///     vec![vec![0, 1, 2]]
+/// );
+/// ```
+pub fn weakly_connected_components_csr(
+    offsets: &[usize],
+    edges: &[usize],
+    rev_offsets: &[usize],
+    rev_edges: &[usize],
+    live: &[bool],
+) -> Vec<Vec<usize>> {
+    let n = live.len();
+    if offsets.len() <= n || rev_offsets.len() <= n {
+        return Vec::new();
+    }
+
+    let mut visited = vec![false; n];
+    let mut components = Vec::new();
+    let mut start = 0usize;
+
+    while start < n {
+        if live[start] && !visited[start] {
+            let mut comp = Vec::new();
+            visited[start] = true;
+            comp.push(start);
+            let mut head = 0usize;
+            while head < comp.len() {
+                let u = comp[head];
+                head += 1;
+                let mut idx = offsets[u];
+                let end_e = offsets[u + 1];
+                while idx < end_e && idx < edges.len() {
+                    let v = edges[idx];
+                    if v < n && live[v] && !visited[v] {
+                        visited[v] = true;
+                        comp.push(v);
+                    }
+                    idx += 1;
+                }
+                let mut ridx = rev_offsets[u];
+                let rend_e = rev_offsets[u + 1];
+                while ridx < rend_e && ridx < rev_edges.len() {
+                    let v = rev_edges[ridx];
+                    if v < n && live[v] && !visited[v] {
+                        visited[v] = true;
+                        comp.push(v);
+                    }
+                    ridx += 1;
+                }
+            }
+            components.push(comp);
+        }
+        start += 1;
+    }
+
+    components
+}
+
 /// Compute the strongly connected components of a directed graph.
 ///
 /// A strongly connected component is a maximal set of nodes in which every node
@@ -136,6 +268,134 @@ where
         .into_iter()
         .map(|component| component.into_iter().map(NodeId::new).collect())
         .collect()
+}
+
+fn scc_finish_order_csr(offsets: &[usize], edges: &[usize], live: &[bool]) -> Vec<usize> {
+    let n = live.len();
+    if offsets.len() <= n {
+        return Vec::new();
+    }
+
+    let mut visited = vec![false; n];
+    let mut finish_order = Vec::new();
+    let mut stack_node = vec![0usize; n];
+    let mut stack_idx = vec![0usize; n];
+    let mut start = 0usize;
+
+    while start < n {
+        if live[start] && !visited[start] {
+            visited[start] = true;
+            stack_node[0] = start;
+            stack_idx[0] = offsets[start];
+            let mut sp = 1usize;
+
+            while sp > 0 {
+                let top = sp - 1;
+                let u = stack_node[top];
+                let idx = stack_idx[top];
+                let end_e = offsets[u + 1];
+                if idx < end_e && idx < edges.len() {
+                    stack_idx[top] = idx + 1;
+                    let v = edges[idx];
+                    if v < n && live[v] && !visited[v] {
+                        visited[v] = true;
+                        stack_node[sp] = v;
+                        stack_idx[sp] = offsets[v];
+                        sp += 1;
+                    }
+                } else {
+                    finish_order.push(u);
+                    sp -= 1;
+                }
+            }
+        }
+        start += 1;
+    }
+
+    finish_order
+}
+
+fn scc_collect_components_csr(
+    rev_offsets: &[usize],
+    rev_edges: &[usize],
+    live: &[bool],
+    finish_order: Vec<usize>,
+) -> Vec<Vec<usize>> {
+    let n = live.len();
+    if rev_offsets.len() <= n {
+        return Vec::new();
+    }
+
+    let mut assigned = vec![false; n];
+    let mut components = Vec::new();
+    let mut pos = finish_order.len();
+
+    while pos > 0 {
+        pos -= 1;
+        let root = finish_order[pos];
+        if root < n && live[root] && !assigned[root] {
+            let mut comp = Vec::new();
+            assigned[root] = true;
+            comp.push(root);
+            let mut head = 0usize;
+
+            while head < comp.len() {
+                let u = comp[head];
+                head += 1;
+                let mut ridx = rev_offsets[u];
+                let rend_e = rev_offsets[u + 1];
+                while ridx < rend_e && ridx < rev_edges.len() {
+                    let v = rev_edges[ridx];
+                    if v < n && live[v] && !assigned[v] {
+                        assigned[v] = true;
+                        comp.push(v);
+                    }
+                    ridx += 1;
+                }
+            }
+
+            components.push(comp);
+        }
+    }
+
+    components
+}
+
+/// Computes strongly connected components over a Compressed Sparse Row (CSR) graph
+/// and its transpose CSR graph `(rev_offsets, rev_edges)` using Kosaraju's algorithm.
+///
+/// This slice-based kernel is the verification target for Rust-to-Lean extraction.
+/// Returns an empty vector if `offsets` or `rev_offsets` is too short for `live`.
+///
+/// # Example
+///
+/// ```rust
+/// use graphina::community::connected_components::strongly_connected_components_csr;
+///
+/// let offsets = [0, 1, 2, 4, 4];
+/// let edges = [1, 2, 0, 3];
+/// let rev_offsets = [0, 1, 2, 3, 4];
+/// let rev_edges = [2, 0, 1, 2];
+/// let live = [true, true, true, true];
+/// assert_eq!(
+///     strongly_connected_components_csr(&offsets, &edges, &rev_offsets, &rev_edges, &live),
+///     vec![vec![0, 2, 1], vec![3]]
+/// );
+/// ```
+pub fn strongly_connected_components_csr(
+    offsets: &[usize],
+    edges: &[usize],
+    rev_offsets: &[usize],
+    rev_edges: &[usize],
+    live: &[bool],
+) -> Vec<Vec<usize>> {
+    let n = live.len();
+    if offsets.len() <= n || rev_offsets.len() <= n {
+        return Vec::new();
+    }
+
+    let finish_order = scc_finish_order_csr(offsets, edges, live);
+    scc_collect_components_csr(rev_offsets, rev_edges, live, finish_order)
 }
 
 #[cfg(test)]
@@ -289,5 +549,152 @@ mod tests {
         let cc = sorted_partition(connected_components(&g));
         assert_eq!(sorted_partition(weakly_connected_components(&g)), cc);
         assert_eq!(sorted_partition(strongly_connected_components(&g)), cc);
+    }
+
+    #[test]
+    fn test_connected_components_csr_edge_cases() {
+        assert!(connected_components_csr(&[0], &[], &[]).is_empty());
+        assert!(connected_components_csr(&[0], &[], &[true, true]).is_empty());
+        assert_eq!(
+            connected_components_csr(&[0, 0], &[], &[true]),
+            vec![vec![0]]
+        );
+    }
+
+    #[test]
+    fn test_connected_components_csr_sparse_self_loops_and_disconnected() {
+        // Live nodes: {0, 2, 3, 4}, removed: 1.
+        // Component 1: {0, 2} with self-loop & parallel edges. Component 2: {3, 4}.
+        let offsets = [0, 3, 3, 4, 5, 6];
+        let edges = [0, 2, 2, 0, 4, 3];
+        let live = [true, false, true, true, true];
+        assert_eq!(
+            connected_components_csr(&offsets, &edges, &live),
+            vec![vec![0, 2], vec![3, 4]]
+        );
+    }
+
+    #[test]
+    fn test_weakly_connected_components_csr_edge_cases() {
+        assert!(weakly_connected_components_csr(&[0], &[], &[0], &[], &[]).is_empty());
+        assert!(
+            weakly_connected_components_csr(&[0], &[], &[0, 0, 0], &[], &[true, true]).is_empty()
+        );
+        assert!(
+            weakly_connected_components_csr(&[0, 0, 0], &[], &[0], &[], &[true, true]).is_empty()
+        );
+        assert_eq!(
+            weakly_connected_components_csr(&[0, 0], &[], &[0, 0], &[], &[true]),
+            vec![vec![0]]
+        );
+    }
+
+    #[test]
+    fn test_weakly_connected_components_csr_directed_chain_and_removed() {
+        // Directed path 0 -> 1 -> 2, removed 3, isolated 4.
+        let offsets = [0, 1, 2, 2, 2, 2];
+        let edges = [1, 2];
+        let rev_offsets = [0, 0, 1, 2, 2, 2];
+        let rev_edges = [0, 1];
+        let live = [true, true, true, false, true];
+        assert_eq!(
+            weakly_connected_components_csr(&offsets, &edges, &rev_offsets, &rev_edges, &live),
+            vec![vec![0, 1, 2], vec![4]]
+        );
+    }
+
+    #[test]
+    fn test_strongly_connected_components_csr_edge_cases() {
+        assert!(strongly_connected_components_csr(&[0], &[], &[0], &[], &[]).is_empty());
+        assert!(
+            strongly_connected_components_csr(&[0], &[], &[0, 0, 0], &[], &[true, true]).is_empty()
+        );
+        assert!(
+            strongly_connected_components_csr(&[0, 0, 0], &[], &[0], &[], &[true, true]).is_empty()
+        );
+        assert_eq!(
+            strongly_connected_components_csr(&[0, 0], &[], &[0, 0], &[], &[true]),
+            vec![vec![0]]
+        );
+        assert!(
+            strongly_connected_components_csr(&[0, 0, 0], &[], &[0, 0, 0], &[], &[false, false])
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn test_strongly_connected_components_csr_directed_cycles_and_removed() {
+        // Directed cycle 0 -> 1 -> 2 -> 0 (plus self-loop 0 -> 0 and parallel 1 -> 2),
+        // tail 2 -> 3, removed node 4, isolated node 5.
+        let offsets = [0, 2, 4, 6, 6, 6, 6];
+        let edges = [0, 1, 2, 2, 0, 3];
+        let rev_offsets = [0, 2, 3, 5, 6, 6, 6];
+        let rev_edges = [0, 2, 0, 1, 1, 2];
+        let live = [true, true, true, true, false, true];
+
+        let scc_csr =
+            strongly_connected_components_csr(&offsets, &edges, &rev_offsets, &rev_edges, &live);
+        assert_eq!(scc_csr, vec![vec![5], vec![0, 2, 1], vec![3]]);
+
+        let mut g = Digraph::<i32, f64>::new();
+        let nodes: Vec<NodeId> = (0..6).map(|i| g.add_node(i)).collect();
+        g.add_edge(nodes[0], nodes[0], 1.0);
+        g.add_edge(nodes[0], nodes[1], 1.0);
+        g.add_edge(nodes[1], nodes[2], 1.0);
+        g.add_edge(nodes[1], nodes[2], 1.0);
+        g.add_edge(nodes[2], nodes[0], 1.0);
+        g.add_edge(nodes[2], nodes[3], 1.0);
+        g.remove_node(nodes[4]);
+
+        let mut actual_sorted = scc_csr
+            .iter()
+            .map(|c| {
+                let mut v = c.clone();
+                v.sort_unstable();
+                v
+            })
+            .collect::<Vec<_>>();
+        actual_sorted.sort();
+        assert_eq!(
+            actual_sorted,
+            sorted_partition(strongly_connected_components(&g))
+        );
+    }
+
+    #[test]
+    fn test_strongly_connected_components_csr_two_sccs_and_bridge() {
+        // Two cycles {0, 1} and {2, 3, 4} linked by bridge 1 -> 2, plus isolated 5.
+        let offsets = [0, 1, 3, 4, 5, 6, 6];
+        let edges = [1, 0, 2, 3, 4, 2];
+        let rev_offsets = [0, 1, 2, 4, 5, 6, 6];
+        let rev_edges = [1, 0, 1, 4, 2, 3];
+        let live = [true, true, true, true, true, true];
+
+        let scc_csr =
+            strongly_connected_components_csr(&offsets, &edges, &rev_offsets, &rev_edges, &live);
+        assert_eq!(scc_csr, vec![vec![5], vec![0, 1], vec![2, 4, 3]]);
+
+        let mut g = Digraph::<i32, f64>::new();
+        let nodes: Vec<NodeId> = (0..6).map(|i| g.add_node(i)).collect();
+        g.add_edge(nodes[0], nodes[1], 1.0);
+        g.add_edge(nodes[1], nodes[0], 1.0);
+        g.add_edge(nodes[1], nodes[2], 1.0);
+        g.add_edge(nodes[2], nodes[3], 1.0);
+        g.add_edge(nodes[3], nodes[4], 1.0);
+        g.add_edge(nodes[4], nodes[2], 1.0);
+
+        let mut actual_sorted = scc_csr
+            .iter()
+            .map(|c| {
+                let mut v = c.clone();
+                v.sort_unstable();
+                v
+            })
+            .collect::<Vec<_>>();
+        actual_sorted.sort();
+        assert_eq!(
+            actual_sorted,
+            sorted_partition(strongly_connected_components(&g))
+        );
     }
 }

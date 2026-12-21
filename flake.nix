@@ -23,10 +23,6 @@
             inherit system;
             overlays = [ (import aeneas.inputs.charon.inputs.rust-overlay) ];
           };
-          leanPkgs = import nixpkgs {
-            inherit system;
-            overlays = [ (lean4-nix.readToolchainFile ./verification/lean-toolchain) ];
-          };
           # lean4-nix has no manifest for this release candidate yet.
           extractionLean = (pkgs.callPackage "${lean4-nix}/lib/toolchain.nix" { }).fetchBinaryLean {
             tag = "v4.36.0-rc2";
@@ -65,7 +61,12 @@
         {
           default = developmentShell python315;
           verification = pkgs.mkShell {
-            packages = [ leanPkgs.lean pkgs.git pkgs.gnumake pkgs.curl ];
+            packages = [
+              extractionLean
+              pkgs.git
+              pkgs.gnumake
+              pkgs.curl
+            ] ++ pkgs.lib.optional pkgs.stdenv.isLinux pkgs.glibc.dev;
           };
           publishing = pkgs.mkShell {
             packages = [ pkgs.uv pkgs.python3Packages.twine ];
@@ -80,7 +81,8 @@
               pkgs.git
               pkgs.gnumake
               pkgs.pkg-config
-            ];
+              pkgs.curl
+            ] ++ pkgs.lib.optional pkgs.stdenv.isLinux pkgs.glibc.dev;
           };
         } // pkgs.lib.genAttrs
           [ "python310" "python311" "python312" "python313" "python314" "python315" ]
@@ -99,7 +101,7 @@
           verification-tools = pkgs.runCommand "graphina-verification-tools" {
             nativeBuildInputs = self.devShells.${system}.verification.nativeBuildInputs;
           } ''
-            lean --version | grep -F 'version 4.35.0'
+            lean --version | grep -F 'version 4.36.0-rc2'
             lake --version
             echo 'example : (1 + 1 : Nat) = 2 := by decide' > Smoke.lean
             lean Smoke.lean
